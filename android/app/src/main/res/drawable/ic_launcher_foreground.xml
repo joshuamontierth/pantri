@@ -1,17 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A market awning over a check. 108dp canvas, 66dp safe zone. -->
+<!-- Two stocked pantry shelves. 108dp canvas, 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,47 L34,31 h40 L78,47 a6,6 0 0 1 -12,0 a6,6 0 0 1 -12,0 a6,6 0 0 1 -12,0 a6,6 0 0 1 -12,0 z" />
-    <path
-        android:strokeColor="#F4B740"
-        android:strokeWidth="7.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M42,68 l8.5,8.5 l16,-18" />
+    <group
+        android:scaleX="0.16"
+        android:scaleY="0.16"
+        android:translateX="13.04"
+        android:translateY="12.24">
+        <path
+            android:fillColor="#D9482B"
+            android:pathData="M172,118h32v28c0,14 18,18 18,42v60H154v-60c0,-24 18,-28 18,-42z" />
+        <path
+            android:fillColor="#FFF8F2"
+            android:pathData="M154,196h68v30h-68z" />
+        <path
+            android:fillColor="#FFF8F2"
+            android:pathData="M262,156h82a8,8 0 0 1 8,8v4a8,8 0 0 1 -8,8h-82a8,8 0 0 1 -8,-8v-4a8,8 0 0 1 8,-8z" />
+        <path
+            android:fillColor="#F4B740"
+            android:pathData="M262,182h82q14,6 14,22v46H248v-46q0,-16 14,-22z" />
+        <path
+            android:fillColor="#FFF8F2"
+            android:pathData="M122,248h268a10,10 0 0 1 10,10v0a10,10 0 0 1 -10,10h-268a10,10 0 0 1 -10,-10v0a10,10 0 0 1 10,-10z" />
+        <path
+            android:fillColor="#F4B740"
+            android:pathData="M164,296h72a10,10 0 0 1 10,10v72a10,10 0 0 1 -10,10h-72a10,10 0 0 1 -10,-10v-72a10,10 0 0 1 10,-10z" />
+        <path
+            android:fillColor="#93204F"
+            android:pathData="M154,318h92v42h-92z" />
+        <path
+            android:fillColor="#FFF8F2"
+            android:pathData="M276,386c-10,-48 -2,-86 41,-86s51,38 41,86z" />
+        <path
+            android:fillColor="#D9482B"
+            android:pathData="M294,292h46l-10,20h-26z" />
+        <path
+            android:fillColor="#FFF8F2"
+            android:pathData="M122,384h268a10,10 0 0 1 10,10v0a10,10 0 0 1 -10,10h-268a10,10 0 0 1 -10,-10v0a10,10 0 0 1 10,-10z" />
+    </group>
 </vector>

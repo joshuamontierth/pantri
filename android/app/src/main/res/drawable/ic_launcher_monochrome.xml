@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shelves for themed icons: one colour, so gaps part what colour parts in the full icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.16"
+        android:scaleY="0.16"
+        android:translateX="13.04"
+        android:translateY="12.24">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M172,118h32v28c0,12 14,17 17,36H155c3,-19 17,-24 17,-36z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M154,194h68v42h-68z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M262,150h82a8,8 0 0 1 8,8v4a8,8 0 0 1 -8,8h-82a8,8 0 0 1 -8,-8v-4a8,8 0 0 1 8,-8z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M262,180h82q14,6 14,22v34H248v-34q0,-16 14,-22z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M122,248h268a10,10 0 0 1 10,10v0a10,10 0 0 1 -10,10h-268a10,10 0 0 1 -10,-10v0a10,10 0 0 1 10,-10z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M164,290h72a10,10 0 0 1 10,10v14h-92v-14a10,10 0 0 1 10,-10z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M154,326h92v46h-92z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M299,288h36l-9,16h-18z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M276,372c-5,-34 4,-58 27,-60h28c23,2 32,26 27,60z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M122,384h268a10,10 0 0 1 10,10v0a10,10 0 0 1 -10,10h-268a10,10 0 0 1 -10,-10v0a10,10 0 0 1 10,-10z" />
+    </group>
+</vector>
