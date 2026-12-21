@@ -4,7 +4,7 @@
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow">
-  <a class="back-link" href="/h/{{ hid }}/catalog">{{ icon("chevron-left", 18) }}Catalog</a>
+  <a class="back-link" href="/h/{{ hid }}/catalog">{{ icon("chevron-left", 22) }}Catalog</a>
   <h1 class="page-title">Possible duplicates</h1>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
 
@@ -21,10 +21,8 @@
     <input type="hidden" name="skipped" value="{{ skipped }}">
     <input type="hidden" name="reason" value="{{ group.reason }}">
     {% for it in group["items"] %}<input type="hidden" name="group" value="{{ it.id }}">{% endfor %}
-    <div>
-      <p class="section-label">Keep which name?</p>
-      {% if group.reason %}<p class="dupe-reason">Looks like the same thing: {{ group.reason|lower }}</p>{% endif %}
-    </div>
+    {% if group.reason %}<p class="dupe-reason">{{ group.reason }}</p>{% endif %}
+    <h2 class="section-label">Name to keep</h2>
     <ul class="rows">
       {% for it in group["items"] %}
       <li>
@@ -45,9 +43,6 @@
       </li>
       {% endfor %}
     </ul>
-    <p class="field-hint">
-      {% if group["items"]|length > 2 %}Uncheck any that aren't the same. {% endif %}Recipes and lists that use the others will use the one you keep, with its stores first.
-    </p>
     <div class="form-actions">
       <button class="btn primary grow" name="decision" value="merge">Merge</button>
       <button class="btn grow" name="decision" value="skip">Not the same</button>
@@ -55,13 +50,10 @@
   </form>
   {% else %}
   <div class="state">
-    <span class="state-mark">{{ icon("check", 28, 2.4) }}</span>
     {% if total %}
-    <p class="state-title">All done</p>
-    <p class="state-text">Merged {{ merged }}{% if skipped %}, kept {{ skipped }} apart{% endif %}.</p>
+    <p class="state-title">Merged {{ merged }}{% if skipped %}, kept {{ skipped }} apart{% endif %}</p>
     {% else %}
     <p class="state-title">No duplicates found</p>
-    <p class="state-text">{{ "Nothing in the catalog looks like the same product twice." if uses_model else "No two items differ only by a plural. With a model set up (OLLAMA_URL), other names and misspellings are found too." }}</p>
     {% endif %}
     <a class="btn" href="/h/{{ hid }}/catalog">Back to the catalog</a>
   </div>

@@ -19,6 +19,7 @@ const CORE = [
   "/static/vendor/htmx.min.js",
   "/static/vendor/Sortable.min.js",
   "/static/fonts/SchibstedGrotesk-400-900.woff2",
+  "/static/fonts/Gabarito-400-900.woff2",
   "/offline",
 ];
 const NETWORK_WAIT_MS = 3500;

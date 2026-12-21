@@ -1,46 +1,56 @@
+{# Main pages fill the awning block with their title; pages under them leave it out, and on phones
+   show only the way back. -#}
+{% set title = self.awning()|trim -%}
+{% set inner = household and not title -%}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="{{ '#FBF7F9' if inner else '#93204F' }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="{{ '#1B1319' if inner else '#741B40' }}" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}Pantri{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%233350D4'/%3E%3Cpath d='M9.5 16.5l4.5 4.5 8.5-9.5' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2393204F'/%3E%3Cpath d='M5 6h22v7a2.75 2.75 0 0 1-5.5 0 2.75 2.75 0 0 1-5.5 0 2.75 2.75 0 0 1-5.5 0 2.75 2.75 0 0 1-5.5 0z' fill='white'/%3E%3Cpath d='M10.5 21.5l4 4 7.5-8' fill='none' stroke='%23F4B740' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="/static/manifest.json">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Pantri">
   <link rel="preload" href="/static/fonts/SchibstedGrotesk-400-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/Gabarito-400-900.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/app.css?v={{ static_v }}">
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/Sortable.min.js" defer></script>
   <script src="/static/js/app.js?v={{ static_v }}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}" {% if user %}data-user="{{ user.username }}"{% else %}data-anon{% endif %} {% block body_attrs %}{% endblock %}>
+<body class="{{ "inner " if inner }}{{ "has-tabs " if household and title }}{% block body_class %}{% endblock %}" {% if user %}data-user="{{ user.username }}"{% else %}data-anon{% endif %} {% block body_attrs %}{% endblock %}>
   {% if user %}
-  <header class="topbar">
-    {% if household %}
-    <nav class="mainnav" aria-label="Sections">
-      <a href="/h/{{ household.id }}"{% if nav == 'lists' %} aria-current="page"{% endif %}>Lists</a>
-      <a href="/h/{{ household.id }}/meals"{% if nav == 'meals' %} aria-current="page"{% endif %}>Meals</a>
-      <a href="/h/{{ household.id }}/recipes"{% if nav == 'recipes' %} aria-current="page"{% endif %}>Recipes</a>
-      <a href="/h/{{ household.id }}/catalog"{% if nav == 'catalog' %} aria-current="page"{% endif %}>Catalog</a>
-    </nav>
-    <span class="sync-pill" id="sync-pill" role="status" hidden></span>
-    <a class="gear" href="/h/{{ household.id }}/settings" aria-label="Settings"{% if nav == 'settings' %} aria-current="page"{% endif %}>{{ icon("gear", 22, 1.8) }}</a>
-    {% else %}
-    <a class="hh-link" href="/households"><span class="hh-name">Pantri</span></a>
-    <nav class="mainnav" aria-label="Account">
-      <a href="/account"{% if nav == 'account' %} aria-current="page"{% endif %}>{{ user.username }}</a>
-    </nav>
-    {% endif %}
+  <header class="awning" id="awning">
+    <div class="awning-in">
+      {% if household %}
+      <nav class="mainnav" aria-label="Sections">
+        {% for key, path, label, mark in [("lists", "", "Lists", "lists"), ("meals", "/meals", "Meals", "calendar"), ("recipes", "/recipes", "Recipes", "book"), ("catalog", "/catalog", "Catalog", "jar")] %}
+        <a href="/h/{{ household.id }}{{ path }}"{% if nav == key %} aria-current="page"{% endif %}><span class="nav-mark">{{ icon(mark, 24) }}</span>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="awning-title">{% block awning %}{% endblock %}</div>
+      <div class="awning-actions">{% block awning_actions %}{% endblock %}</div>
+      <span class="sync-pill" id="sync-pill" role="status" hidden></span>
+      <a class="gear" href="/h/{{ household.id }}/settings" aria-label="Settings"{% if nav == 'settings' %} aria-current="page"{% endif %}>{{ icon("gear", 24, 1.8) }}</a>
+      {% else %}
+      <div class="awning-title"><a class="wordmark" href="/households">Pantri</a></div>
+      <nav class="awning-actions" aria-label="Account">
+        <a class="btn-bar keep" href="/account"{% if nav == 'account' %} aria-current="page"{% endif %}>{{ user.username }}</a>
+      </nav>
+      {% endif %}
+    </div>
   </header>
   {% if pending_invite_count and request.url.path != "/households" and request.url.path != "/" %}
   <a class="invite-banner" href="/households">You have {{ pending_invite_count }} household invite{{ "s" if pending_invite_count != 1 }}{{ icon("chevron-right", 16, 2.2) }}</a>
   {% endif %}
+  {% else %}
+  <header class="awning awning-door"><div class="awning-in"><span class="wordmark">Pantri</span></div></header>
   {% endif %}
   <main class="{% block main_class %}page{% endblock %}">
     {% block content %}{% endblock %}

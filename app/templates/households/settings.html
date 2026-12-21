@@ -4,6 +4,7 @@
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow">
+  <a class="back-link" href="/h/{{ hid }}">{{ icon("chevron-left", 22) }}Lists</a>
   <h1 class="page-title">{{ household.name }}</h1>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   {% if notice %}<p class="alert success">{{ notice }}</p>{% endif %}
@@ -12,7 +13,7 @@
     <li><a href="/h/{{ hid }}/stores"><span>Stores</span>{{ icon("chevron-right", 18) }}</a></li>
   </ul>
 
-  <h2 class="section-label">Switch household</h2>
+  <h2 class="section-label">Households</h2>
   <ul class="menu-list">
     {% for h in user_households %}
     <li>
@@ -26,7 +27,7 @@
     <li><a href="/households"><span>New household or invites{% if pending_invite_count %} <span class="badge">{{ pending_invite_count }}</span>{% endif %}</span>{{ icon("chevron-right", 18) }}</a></li>
   </ul>
 
-  <h2 class="section-label">Meal calendar</h2>
+  <h2 class="section-label">Meals</h2>
   <form method="post" action="/h/{{ hid }}/week-start" class="inline-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label class="inline-label" for="week-start">Weeks start on</label>
@@ -117,11 +118,11 @@
 
   {% if android_apk %}
   <h2 class="section-label">Android app</h2>
-  <p class="field-hint">Works offline in the store and syncs when it's back online. Log in with the server address <strong>{{ request.base_url|string|trim("/") }}</strong>.</p>
+  <p>Server <strong>{{ request.base_url|string|trim("/") }}</strong></p>
   <a class="btn mt" href="/android/Pantri.apk" download>Download the app</a>
   {% endif %}
 
-  <h2 class="section-label">Leave or delete</h2>
+  <h2 class="section-label">Leave</h2>
   {% if members|length > 1 %}
   <form method="post" action="/h/{{ hid }}/leave" data-confirm="Leave {{ household.name }}? You'll need a new invite to come back.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

@@ -1,24 +1,22 @@
 {% extends "base.html" %}
 {% set nav = "recipes" %}
 {% block title %}Recipes · {{ household.name }}{% endblock %}
+{% block body_class %}wide{{ " has-fab" if recipes }}{% endblock %}
+{% block awning %}<h1>Recipes</h1>{% endblock %}
+{% block awning_actions %}
+{% with import_class="btn-bar" %}{% include "recipes/_import.html" %}{% endwith %}
+<a class="btn-bar" href="/h/{{ household.id }}/recipes/new" title="New recipe">{{ icon("plus", 24, 2) }}<span class="label">New recipe</span></a>
+{% endblock %}
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow">
-  <div class="page-head">
-    <h1 class="page-title">Recipes</h1>
-    <div class="head-actions">
-      {% include "recipes/_import.html" %}
-      <a class="btn small" href="/h/{{ hid }}/recipes/new">{{ icon("plus", 18, 2.2) }}New</a>
-    </div>
-  </div>
   {% if scan_error %}<p class="alert error">{{ scan_error }}</p>{% endif %}
   {% if recipes %}
-  <a class="btn primary block" href="/h/{{ hid }}/plan">Add recipes to lists</a>
-  <label class="search mt">
+  <label class="search">
     {{ icon("search", 18) }}
     <input type="search" placeholder="Search {{ recipes|length }} recipes" data-filter="#recipe-list" aria-label="Search recipes">
   </label>
-  <ul class="rows" id="recipe-list">
+  <ul class="rows cols" id="recipe-list">
     {% for r in recipes %}
     <li data-filter-text="{{ r.name|lower }}">
       <a class="row-item link-row" href="/h/{{ hid }}/recipes/{{ r.id }}">
@@ -31,9 +29,12 @@
     </li>
     {% endfor %}
   </ul>
+  <a class="fab" href="/h/{{ hid }}/plan">{{ icon("basket", 24) }}Add to lists</a>
   {% else %}
-  <p class="lede">No recipes yet. Write one down, or import one from a photo or a recipe website, then pick the stores you buy each ingredient at.</p>
-  <a class="btn primary" href="/h/{{ hid }}/recipes/new">New recipe</a>
+  <div class="state">
+    <p class="state-title">No recipes yet</p>
+    <a class="btn primary" href="/h/{{ hid }}/recipes/new">New recipe</a>
+  </div>
   {% endif %}
 </div>
 {% endblock %}

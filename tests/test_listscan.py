@@ -194,5 +194,5 @@ def test_recipe_page_has_one_way_to_add_details(make_user):
     with session() as s:
         rid = s.query(models.Recipe).one().id
     page = alice.get(f"/h/{hid}/recipes/{rid}").text
-    assert "No directions yet. Use Add details" in page and "Add directions" not in page
+    assert "No directions yet" in page and "Add details" in page and "Add directions" not in page
     assert page.count("data-import-button") == 1

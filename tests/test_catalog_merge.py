@@ -117,18 +117,18 @@ def test_find_and_go_through_duplicates(make_user, monkeypatch):
     page = alice.post(f"/h/{hid}/catalog/duplicates/next", form).text
     assert "2 of 2" in page
     assert re.findall(r'<span class="row-title">([^<]+)</span>', page) == ["Green onion", "Green onions", "Scallions"]
-    assert "plural, another name for it" in page and "Uncheck any that aren't the same." in page
+    assert "plural, another name for it" in page.lower() and 'aria-label="Include ' in page
 
     # Leave "Green onion" out; merge the other two.
     form = {"queue": json.dumps(_queue(page)), "total": "2", "merged": "1", "skipped": "0",
             "decision": "merge", "keep": str(ids["Green onions"]), "include": [str(ids["Green onions"]), str(ids["Scallions"])]}
     page = alice.post(f"/h/{hid}/catalog/duplicates/next", form).text
-    assert "All done" in page and "Merged 2." in page
+    assert "Merged 2</p>" in page
     assert set(_ids(hid)) == {"Avocados", "Lime", "Bread", "Green onions", "Green onion", "Cake flour", "Flour"}
 
     # Skipping, and a group whose items are gone meanwhile is passed over.
     r = alice.post(f"/h/{hid}/catalog/duplicates/next", {"queue": json.dumps([[[99998, 99999], "x"]]), "total": "3", "merged": "0", "skipped": "1", "decision": "skip"})
-    assert "All done" in r.text and "kept 2 apart" in r.text
+    assert "kept 2 apart" in r.text
 
     # A model that can't be reached says so.
     def down(*a, **k):

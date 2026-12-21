@@ -1,44 +1,46 @@
 {% extends "base.html" %}
 {% set nav = "meals" %}
 {% block title %}Meals · {{ household.name }}{% endblock %}
+{% block body_class %}meals-page{{ " has-fab" if has_recipes }}{% endblock %}
 {% block body_attrs %}data-household="{{ household.id }}"{% endblock %}
 {% block scripts %}
 <script src="/static/js/household.js?v={{ static_v }}" defer></script>
 <script src="/static/js/meals.js?v={{ static_v }}" defer></script>
 {% endblock %}
+{% block awning %}<h1>Meals</h1>{% endblock %}
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow" id="meals" data-plan="/h/{{ hid }}/plan" data-back="{{ week_url }}" data-today="{{ today.isoformat() }}">
-  <h1 class="page-title">Meals</h1>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
 
   <nav class="week-nav" aria-label="Week">
-    <a class="btn small icon-btn" href="{{ prev_url }}" aria-label="Previous week">{{ icon("chevron-left", 20, 2) }}</a>
     <span class="week-range">
       <strong>{{ days[0].strftime("%b") }} {{ days[0].day }} – {% if days[6].month != days[0].month %}{{ days[6].strftime("%b") }} {% endif %}{{ days[6].day }}</strong>
       <span>{{ week_label }}</span>
     </span>
-    <a class="btn small icon-btn" href="{{ next_url }}" aria-label="Next week">{{ icon("chevron-right", 20, 2) }}</a>
     {% if not this_week %}<a class="btn small" href="{{ this_url }}">Today</a>{% endif %}
+    <a class="btn small icon-btn" href="{{ prev_url }}" aria-label="Previous week">{{ icon("chevron-left", 22, 2) }}</a>
+    <a class="btn small icon-btn" href="{{ next_url }}" aria-label="Next week">{{ icon("chevron-right", 22, 2) }}</a>
   </nav>
   <div class="shop-hint" data-shop-hint hidden>
-    <p>Check the meals to buy ingredients for. Leave out leftovers and repeats; a recipe checked for two meals counts twice.</p>
+    <h2>Meals to shop for</h2>
     <button type="button" class="linklike" data-shop-all>Select all</button>
   </div>
 
+  <div class="week">
   {% for day in days %}
   {% set iso = day.isoformat() %}
   <section class="day{{ ' is-today' if day == today }}{{ ' is-past' if day < today }}" id="day-{{ iso }}" aria-labelledby="day-{{ iso }}-name">
     <h2 class="day-head" id="day-{{ iso }}-name">
-      <span class="day-name">{{ day.strftime("%A") }}</span>
-      <span class="day-date">{{ day.strftime("%b") }} {{ day.day }}</span>
-      {% if day == today %}<span class="badge">Today</span>{% endif %}
+      <span class="day-name" aria-hidden="true">{{ day.strftime("%a") }}</span>
+      <span class="day-num" aria-hidden="true">{{ day.day }}</span>
+      <span class="sr-only">{{ day.strftime("%A, %B") }} {{ day.day }}{{ ", today" if day == today }}</span>
     </h2>
+    <div class="day-slots">
     {% for slot, label in slots.items() %}
     {% set meals = grid[(day, slot)] %}
     <div class="meal-slot">
       <span class="slot-label">{{ label }}</span>
-      <div class="slot-body">
         {% if meals %}
         <ul class="meal-items">
           {% for m in meals %}
@@ -51,25 +53,26 @@
             <form method="post" action="/h/{{ hid }}/meals/{{ m.id }}/delete" data-meal-change>
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="week" value="{{ week }}">
-              <button class="meal-remove" aria-label="Remove {{ m.name }} from {{ day.strftime('%A') }} {{ label|lower }}">{{ icon("x", 16, 2.2) }}</button>
+              <button class="meal-remove" aria-label="Remove {{ m.name }} from {{ day.strftime('%A') }} {{ label|lower }}">{{ icon("x", 18, 2) }}</button>
             </form>
           </li>
           {% endfor %}
         </ul>
         {% endif %}
         <button type="button" class="meal-add" data-meal-add data-day="{{ iso }}" data-slot="{{ slot }}"
-                data-label="{{ day.strftime('%A') }} {{ label|lower }}">{{ icon("plus", 16, 2.4) }}Add</button>
-      </div>
+                data-label="{{ day.strftime('%A') }} {{ label|lower }}" aria-label="Add to {{ day.strftime('%A') }} {{ label|lower }}">{{ icon("plus", 20, 2) }}</button>
     </div>
     {% endfor %}
+    </div>
   </section>
   {% endfor %}
+  </div>
 
   {% if has_recipes %}
   {# meals.js turns this into a choice of meals; without it, the link goes to the picker with the meals still ahead. #}
-  <a class="btn block mt-lg" href="{{ shop_url or week_url }}" data-shop-start>{{ icon("list", 18) }}Choose meals to shop for</a>
+  <a class="fab" href="{{ shop_url or week_url }}" data-shop-start>{{ icon("basket", 24) }}Shop for meals</a>
   <div class="sticky-actions shop-bar" data-shop-bar hidden>
-    <button type="button" class="btn primary grow apply-btn" data-shop-go><span class="apply-main"></span><span class="apply-sub">Next, check the ingredients you need</span></button>
+    <button type="button" class="btn primary grow apply-btn" data-shop-go><span class="apply-main"></span><span class="apply-sub"></span></button>
     <button type="button" class="btn" data-shop-cancel>Cancel</button>
   </div>
   {% endif %}
@@ -94,11 +97,13 @@
     </ul>
     {% endif %}
     <label class="field">
-      <span class="field-label">{{ "Or a meal without a recipe" if recipes else "Meal" }}</span>
-      <input name="title" maxlength="150" placeholder="Leftovers, eating out…" autocomplete="off" autocapitalize="sentences" data-meal-title>
+      <span class="field-label">{{ "Meal without a recipe" if recipes else "Meal" }}</span>
+      <input name="title" maxlength="150" placeholder="Leftovers, eating out" autocomplete="off" autocapitalize="sentences" data-meal-title>
     </label>
-    <button class="btn primary block apply-btn" data-meal-save><span class="apply-main">Add</span><span class="apply-sub"></span></button>
-    <button type="button" class="btn block" data-meal-cancel>Cancel</button>
+    <div class="sheet-actions">
+      <button class="btn primary grow apply-btn" data-meal-save><span class="apply-main">Add</span><span class="apply-sub"></span></button>
+      <button type="button" class="btn apply-btn" data-meal-cancel>Cancel</button>
+    </div>
   </form>
 </dialog>
 {% endblock %}

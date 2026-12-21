@@ -13,8 +13,6 @@
   const info = JSON.parse(document.getElementById("scan-stores").textContent);
   const storeNames = {};
   info.stores.forEach((id, i) => { storeNames[id] = info.names[i]; });
-  const ORDINALS = ["1st", "2nd", "3rd"];
-  const ordinal = (i) => ORDINALS[i] || i + 1 + "th";
 
   // services.name_key: "Avocados" and "avocado" are the same item.
   function singularize(word) {
@@ -54,7 +52,7 @@
     if (ranked.length) {
       const g = document.createElement("optgroup");
       g.label = "Your stores for this";
-      ranked.forEach((id, i) => g.appendChild(option(String(id), storeNames[id] + " · " + ordinal(i), String(id) === chosen)));
+      ranked.forEach((id) => g.appendChild(option(String(id), storeNames[id], String(id) === chosen)));
       select.appendChild(g);
     }
     if (others.length) {
@@ -64,6 +62,7 @@
       select.appendChild(g);
     }
     select.appendChild(option("none", info.other, chosen === "none"));
+    select.dataset.tint = App.tint(info.stores, chosen);
   }
 
   function rematch(row) {
@@ -117,6 +116,7 @@
     if (!row) return;
     if (e.target.matches("[data-store]")) {
       e.target.dataset.touched = "1";
+      e.target.dataset.tint = App.tint(info.stores, e.target.value);
       row.querySelector("[data-include]").checked = true; // picking a store means you want it, as when adding recipes
     }
     if (e.target.matches("[data-include]") && e.target.checked && window.App) window.App.buzz(8);

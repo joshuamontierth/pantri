@@ -33,7 +33,14 @@
   }
 
   // Shared with lists.js.
-  window.App = { toast, buzz, csrf, clientId };
+  // A store's colour, by the order the stores were added: the same rule as _tint in templating.py.
+  const TINTS = ["kale", "tomato", "blueberry", "grape", "carrot", "sea"];
+  function tint(ids, id) {
+    const rank = ids.map(Number).sort((a, b) => a - b).indexOf(Number(id));
+    return id == null || id === "none" || rank < 0 ? "other" : TINTS[rank % TINTS.length];
+  }
+
+  window.App = { toast, buzz, csrf, clientId, tint };
 
   if (toastBox) {
     new MutationObserver((muts) => {
@@ -425,7 +432,7 @@
       const chip = picker.querySelector('.chip[data-store="' + id + '"] .chip-name');
       return chip ? chip.textContent : "?";
     });
-    return names.length ? names.join(" › ") : OTHER;
+    return names.length ? names.join(", ") : OTHER;
   }
   document.addEventListener("click", (e) => {
     const chip = e.target.closest(".rank-picker .chip");
@@ -504,7 +511,7 @@
         toggle.textContent = ranksBox.hidden ? "Change" : "Done";
       } else {
         row._lastKnown = null;
-        summary.textContent = "New item. Tap its stores in order of preference.";
+        summary.textContent = "New item. Tap its stores, first choice first.";
         toggle.hidden = true;
         ranksBox.hidden = false;
       }

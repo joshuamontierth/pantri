@@ -4,11 +4,8 @@
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow">
-  <a class="back-link" href="/h/{{ hid }}/settings">{{ icon("chevron-left", 18) }}Settings</a>
+  <a class="back-link" href="/h/{{ hid }}/settings">{{ icon("chevron-left", 22) }}Settings</a>
   <h1 class="page-title">Stores</h1>
-  {% if is_new %}
-  <p class="lede">Add the stores you shop at. Each store gets its own list.</p>
-  {% endif %}
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
 
   <form method="post" action="/h/{{ hid }}/stores" class="inline-form">
@@ -18,12 +15,12 @@
   </form>
 
   {% if stores %}
-  <p class="field-hint mt">Drag to change the order of the tabs.</p>
-  <ul class="rows" data-sortable-stores data-reorder-url="/h/{{ hid }}/stores/reorder">
+  <ul class="rows mt" data-sortable-stores data-reorder-url="/h/{{ hid }}/stores/reorder">
     {% for s in stores %}
     {% set n = counts.get(s.id|string, 0) %}
-    <li class="store-row" data-id="{{ s.id }}">
-      <span class="handle" aria-hidden="true"></span>
+    <li class="store-row" data-id="{{ s.id }}" data-tint="{{ tint(s.id) }}">
+      <span class="handle" aria-hidden="true" title="Drag to reorder"></span>
+      <i class="dot" aria-hidden="true"></i>
       <form method="post" action="/h/{{ hid }}/stores/{{ s.id }}/rename" class="inline-form grow">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input name="name" value="{{ s.name }}" maxlength="100" required aria-label="Name of {{ s.name }}">

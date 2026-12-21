@@ -15,7 +15,7 @@
     const n = form.querySelectorAll('input[name="recipe_id"]:checked').length;
     const typed = title.value.trim() !== "";
     save.disabled = n === 0 && !typed;
-    save.querySelector(".apply-main").textContent = n === 0 && !typed ? "Pick a recipe or type a meal"
+    save.querySelector(".apply-main").textContent = n === 0 && !typed ? "Add"
       : n ? "Add " + n + " recipe" + (n === 1 ? "" : "s") + (typed ? " and " + title.value.trim() : "") : "Add " + title.value.trim();
   }
 
@@ -76,7 +76,7 @@
     const n = chips().filter((c) => c.classList.contains("is-chosen")).length;
     const go = bar.querySelector("[data-shop-go]");
     go.disabled = n === 0;
-    go.querySelector(".apply-main").textContent = n ? "Shop for " + n + " meal" + (n === 1 ? "" : "s") : "Check the meals to shop for";
+    go.querySelector(".apply-main").textContent = n ? "Shop for " + n + " meal" + (n === 1 ? "" : "s") : "Pick meals";
     hint.querySelector("[data-shop-all]").textContent = chips().every((c) => c.classList.contains("is-chosen")) ? "Select none" : "Select all";
   }
 

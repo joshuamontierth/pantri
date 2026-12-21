@@ -9,7 +9,7 @@
 {% block content %}
 {# plan.js draws the picker here from the household copy, so it works offline too. #}
 <div class="narrow" id="plan">
-  <a class="back-link" href="/h/{{ household.id }}/recipes">{{ icon("chevron-left", 18) }}Recipes</a>
+  <a class="back-link" href="/h/{{ household.id }}/recipes">{{ icon("chevron-left", 22) }}Recipes</a>
   <h1 class="page-title">Choose recipes</h1>
 </div>
 <script type="application/json" id="initial-state" data-at="{{ generated_ms }}">{{ state|tojson }}</script>

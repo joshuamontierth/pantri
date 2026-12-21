@@ -5,9 +5,9 @@
 <div class="ing-row{{ ' fresh' if row.fresh }}" data-ing-row>
   <div class="ing-main">
     <input name="ing_name" class="ing-name" value="{{ row.name }}" placeholder="Ingredient" list="catalog-names" aria-label="Ingredient" maxlength="100" autocomplete="off">
-    <input name="ing_amount" class="ing-amount" value="{{ row.amount }}" placeholder="Amt" aria-label="Amount">
-    <input name="ing_unit" class="ing-unit" value="{{ row.unit }}" placeholder="unit" list="unit-options" aria-label="Unit" autocapitalize="none" autocorrect="off">
-    <button type="button" class="ing-remove" data-remove-row aria-label="Remove ingredient">{{ icon("x", 18) }}</button>
+    <input name="ing_amount" class="ing-amount" value="{{ row.amount }}" placeholder="Amount" aria-label="Amount">
+    <input name="ing_unit" class="ing-unit" value="{{ row.unit }}" placeholder="Unit" list="unit-options" aria-label="Unit" autocapitalize="none" autocorrect="off">
+    <button type="button" class="ing-remove" data-remove-row aria-label="Remove ingredient">{{ icon("x", 20) }}</button>
   </div>
   <div class="ing-stores">
     <div class="ing-status">
@@ -25,7 +25,7 @@
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow">
-  <a class="back-link" href="/h/{{ hid }}/recipes{{ '/' ~ recipe.id if recipe }}">{{ icon("chevron-left", 18) }}{{ recipe.name if recipe else "Recipes" }}</a>
+  <a class="back-link" href="/h/{{ hid }}/recipes{{ '/' ~ recipe.id if recipe }}">{{ icon("chevron-left", 22) }}{{ recipe.name if recipe else "Recipes" }}</a>
   <div class="page-head">
     <h1 class="page-title">{{ "Edit recipe" if recipe else "New recipe" }}</h1>
     {% if not recipe and not notice %}{% include "recipes/_import.html" %}{% endif %}
@@ -42,8 +42,7 @@
     <div>
       <div class="ing-head">
         <span class="section-label">Ingredients</span>
-        <span class="field-hint">Amounts like 2, 1/2, 1 1/2 or 0.75</span>
-      </div>
+          </div>
       <div id="ing-rows">
         {% for row in rows %}{{ ing_row(row) }}{% endfor %}
         {% if not rows %}
@@ -56,7 +55,7 @@
     <label class="field">
       <span class="field-label">Directions{% if fresh.directions %} <span class="fresh-tag">Added</span>{% endif %}</span>
       <textarea name="directions" rows="5" maxlength="20000" data-autogrow
-                placeholder="Number the steps, or leave a blank line between them.">{{ directions }}</textarea>
+                placeholder="Number the steps, or leave a blank line between them">{{ directions }}</textarea>
     </label>
 
     <label class="field">

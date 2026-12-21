@@ -30,9 +30,9 @@ def test_week_page(make_user, monkeypatch):
     alice = make_user("alice")
     hid = alice.create_household()
     page = alice.get(f"/h/{hid}/meals").text
-    assert 'aria-current="page">Meals</a>' in page
+    assert '/meals" aria-current="page">' in page
     # Saturday to Friday unless set otherwise, today marked; lunch and dinner each day.
-    days = re.findall(r'<span class="day-name">(\w+)</span>', page)
+    days = re.findall(r'<span class="sr-only">(\w+), October', page)
     assert days == ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
     assert 'id="day-2026-10-10"' in page and 'id="day-2026-10-16"' in page and "<strong>Oct 10 – 16</strong>" in page
     assert page.count('data-meal-add') == 14 and "This week" in page
@@ -47,7 +47,7 @@ def test_week_page(make_user, monkeypatch):
     assert "Weeks start on" in page and '<option value="5" selected>Saturday</option>' in page
     r = alice.post(f"/h/{hid}/week-start", {"weekday": "6"})
     assert r.status_code == 303 and "Weeks start on Sunday now." in alice.get(r.headers["location"]).text
-    days = re.findall(r'<span class="day-name">(\w+)</span>', alice.get(f"/h/{hid}/meals").text)
+    days = re.findall(r'<span class="sr-only">(\w+), October', alice.get(f"/h/{hid}/meals").text)
     assert days[0] == "Sunday" and days[-1] == "Saturday"
     assert "<strong>Oct 18 – 24</strong>" in alice.get(f"/h/{hid}/meals?week=2026-10-20").text
     r = alice.post(f"/h/{hid}/week-start", {"weekday": "9"})
@@ -84,7 +84,7 @@ def test_add_recipes_and_custom_meals(make_user, monkeypatch):
     assert "Eating out" not in page  # next week's
     # Each recipe chip says which recipe and day, for choosing meals to shop for (meals.js).
     assert page.count(f'data-recipe="{tacos}"') == 2 and 'data-recipe="%d" data-day="2026-10-12"' % guac in page
-    assert "Choose meals to shop for" in page and 'data-today="2026-10-14"' in page
+    assert "Shop for meals" in page and 'data-today="2026-10-14"' in page
     # Without JavaScript the button goes to the picker with the meals still ahead: Tacos twice, Guacamole once
     # (Monday's has been eaten), and back to this week.
     link = unescape(re.search(r'href="([^"]+)" data-shop-start', page).group(1))
@@ -109,7 +109,7 @@ def test_add_recipes_and_custom_meals(make_user, monkeypatch):
     assert alice.post(f"/h/{hid}/meals/{first}/delete", {"week": "2026-10-11"}).status_code == 303  # already gone: fine
     assert alice.post(f"/h/{hid}/recipes/{guac}/delete").status_code == 303
     assert ("2026-10-15", "dinner", None, "Guacamole") in _meals(hid)
-    assert "Choose meals to shop for" in alice.get(f"/h/{hid}/meals").text  # Friday's Tacos are still a recipe
+    assert "Shop for meals" in alice.get(f"/h/{hid}/meals").text  # Friday's Tacos are still a recipe
     assert alice.client.post(f"/h/{hid}/meals", data={"day": "2026-10-15", "slot": "lunch", "title": "x"}).status_code == 403  # CSRF
 
 

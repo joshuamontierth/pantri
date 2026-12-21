@@ -5,7 +5,7 @@
 {% set hid = household.id %}
 {% set back = next or '/h/' ~ hid ~ '/catalog' %}
 <div class="narrow">
-  <a class="back-link" href="{{ back }}">{{ icon("chevron-left", 18) }}Back</a>
+  <a class="back-link" href="{{ back }}">{{ icon("chevron-left", 22) }}Back</a>
   <h1 class="page-title">{{ item.name if item else "New item" }}</h1>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   {% if notice %}<p class="alert success">{{ notice }}</p>{% endif %}
@@ -13,8 +13,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="next" value="{{ next }}">
     <div class="field">
-      <span class="field-label">Stores</span>
-      <span class="field-hint">Tap in order of preference. Tap again to remove.</span>
+      <span class="field-label">Stores, first choice first</span>
       {% set field_name = "ranks" %}
       {% include "_rank_picker.html" %}
     </div>
@@ -30,7 +29,7 @@
 
   {% if item %}
   {% if used_by %}
-  <p class="field-hint mt-lg">Used in {% for r in used_by %}<a href="/h/{{ hid }}/recipes/{{ r.id }}">{{ r.name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+  <p class="mt-lg"><span class="muted">Used in</span> {% for r in used_by %}<a href="/h/{{ hid }}/recipes/{{ r.id }}">{{ r.name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
   {% else %}
   <form method="post" action="/h/{{ hid }}/catalog/{{ item.id }}/delete" class="mt-lg" data-confirm="Delete {{ item.name }} from the catalog?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -40,11 +39,10 @@
 
   {% if others %}
   <details class="merge-box mt-lg">
-    <summary class="btn small">Merge with another item…</summary>
+    <summary class="btn small">Merge with another item</summary>
     <form method="post" action="/h/{{ hid }}/catalog/{{ item.id }}/merge" class="stack mt"
           data-confirm="Merge these two items? Recipes and lists will use the one you keep, and the other is removed.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <p class="field-hint">For the same thing saved twice, like Avocado and Avocados. Recipes and lists that use either one will use the one you keep, with its stores first.</p>
       <label class="field">
         <span class="field-label">Merge with</span>
         <select name="with" required>

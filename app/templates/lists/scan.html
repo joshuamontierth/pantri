@@ -7,9 +7,8 @@
 {% endblock %}
 {% block content %}
 {% set hid = household.id %}
-{% set ORDINALS = ["1st", "2nd", "3rd"] %}
 <div class="narrow">
-  <a class="back-link" href="/h/{{ hid }}">{{ icon("chevron-left", 18) }}Lists</a>
+  <a class="back-link" href="/h/{{ hid }}">{{ icon("chevron-left", 22) }}Lists</a>
   <h1 class="page-title">{{ "Add from your list" if rows else "Scan a shopping list" }}</h1>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   {% if notice %}<p class="alert info">{{ notice }}</p>{% endif %}
@@ -19,7 +18,7 @@
   <form method="post" action="/h/{{ hid }}/lists/scan/add" data-scan-review>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="count" value="{{ rows|length }}">
-    <div class="pick-tools"><span class="section-label">Check what you need</span><button type="button" class="linklike" data-select-all hidden>Select all</button></div>
+    <div class="pick-tools"><span class="section-label">Items you need</span><button type="button" class="linklike" data-select-all hidden>Select all</button></div>
     <ul class="pick-list">
       {% for r in rows %}
       {% set i = loop.index0 %}
@@ -40,11 +39,11 @@
             </div>
           </div>
         </div>
-        <select class="pick-store" name="store_{{ i }}" aria-label="Store" data-store data-suggested="{{ 'none' if r.store is none else r.store }}">
+        <select class="pick-store" name="store_{{ i }}" aria-label="Store" data-tint="{{ 'other' if r.store is none else tint(r.store) }}" data-store data-suggested="{{ 'none' if r.store is none else r.store }}">
           {% if r.ranks %}
           <optgroup label="Your stores for this">
             {% for sid in r.ranks %}{% set s = stores|selectattr("id", "equalto", sid)|first %}
-            <option value="{{ sid }}"{{ ' selected' if sid == r.store }}>{{ s.name }} · {{ ORDINALS[loop.index0] if loop.index0 < 3 else loop.index ~ "th" }}</option>
+            <option value="{{ sid }}"{{ ' selected' if sid == r.store }}>{{ s.name }}</option>
             {% endfor %}
           </optgroup>
           {% endif %}
@@ -61,7 +60,7 @@
     </ul>
     <label class="save-new" data-save-new>
       <input type="checkbox" class="box" name="save_new" value="1"{{ ' checked' if save_new }}>
-      <span><strong>Save new items to the catalog</strong><span>At the store you picked, so they go there next time</span></span>
+      <span>Save new items to the catalog</span>
     </label>
     <div class="sticky-actions">
       <button class="btn primary grow apply-btn" data-apply><span class="apply-main">Add to lists</span><span class="apply-sub"></span></button>

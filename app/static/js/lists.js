@@ -15,7 +15,6 @@
   const panelsEl = document.getElementById("panels");
   const tabsEl = document.getElementById("store-tabs");
   const track = tabsEl.querySelector(".tabs-track");
-  const indicator = tabsEl.querySelector(".tab-indicator");
   const pill = document.getElementById("sync-pill");
   let view = null;
   let activeKey = null;
@@ -27,8 +26,7 @@
 
   const ICONS = {
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
-    list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+    pencil: '<path d="M4.5 19.5l1-4.2L16.3 4.5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5zM14.5 6.5l3 3"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
   };
@@ -44,6 +42,7 @@
     const s = view.stores.find((x) => String(x.id) === key);
     return s ? s.name : view.other;
   }
+  const tintOf = (key) => App.tint(view.stores.map((s) => s.id), key);
   const unchecked = (key) => view.items.filter((i) => !i.checked && keyOf(i.store) === key)
     .sort((a, b) => a.position - b.position || (a.uiKey < b.uiKey ? -1 : 1));
   const checked = (key) => view.items.filter((i) => i.checked && keyOf(i.store) === key)
@@ -60,7 +59,7 @@
       (it.note ? '<span class="item-note">' + esc(it.note) + "</span>" : "") +
       (it.tags.length ? '<span class="item-tags">for ' + esc(it.tags.join(", ")) + "</span>" : "") +
       "</span></button>" +
-      '<button type="button" class="item-more" aria-label="Edit ' + esc(it.name) + '">' + icon("more", 22, 1.9) + "</button></li>";
+      '<button type="button" class="item-more" aria-label="Edit ' + esc(it.name) + '">' + icon("pencil", 20, 1.8) + "</button></li>";
   }
 
   function panelHTML(key) {
@@ -68,22 +67,16 @@
     const done = checked(key);
     const name = storeName(key);
     let h = "";
-    if (open.length || done.length) {
-      const pct = Math.round((100 * done.length) / (open.length + done.length));
-      h += '<div class="panel-meta"><span>' + (open.length ? open.length + " to get" : "All done") + (done.length ? " · " + done.length + " in cart" : "") +
-        '</span><span class="meter" role="progressbar" aria-label="' + esc(name) + ' progress" aria-valuemin="0" aria-valuemax="' + (open.length + done.length) +
-        '" aria-valuenow="' + done.length + '"><span style="width: ' + pct + '%"></span></span></div>';
-    }
     if (!open.length && !done.length) {
-      h += '<div class="state"><span class="state-mark">' + icon("list", 28, 1.8) + '</span><p class="state-title">Nothing on the ' + esc(name) +
-        ' list</p><p class="state-text">Type an item below, or <a href="/h/' + hid + '/plan">add ingredients from recipes</a>.</p></div>';
+      h += '<div class="state"><p class="state-title">Nothing on ' + esc(name) +
+        '</p><a class="btn" href="/h/' + hid + '/plan">Add from recipes</a></div>';
     } else if (!open.length) {
-      h += '<div class="state state-done"><span class="state-mark">' + icon("check", 30, 2.6) + '</span><p class="state-title">Everything is in the cart</p>' +
+      h += '<div class="state state-done"><p class="state-title">All done</p>' +
         '<button type="button" class="btn primary" data-clear>Clear ' + done.length + " checked item" + (done.length !== 1 ? "s" : "") + "</button></div>";
     }
     h += '<ul class="items items-open">' + open.map(itemHTML).join("") + "</ul>";
     if (done.length) {
-      h += '<div class="cart-bar"><span class="section-label">In cart</span>' +
+      h += '<div class="cart-bar"><span class="section-label">Checked</span>' +
         (open.length ? '<button type="button" class="linklike" data-clear>Clear checked</button>' : "") + "</div>" +
         '<ul class="items items-done">' + done.map(itemHTML).join("") + "</ul>";
     }
@@ -98,15 +91,17 @@
       b.className = "tab";
       b.setAttribute("role", "tab");
       b.dataset.key = key;
+      b.dataset.tint = tintOf(key);
       b.innerHTML = '<span class="tab-name">' + esc(storeName(key)) + '</span><span class="count" id="count-' + key + '"></span>';
       return b;
     });
-    track.replaceChildren(...tabs, indicator);
+    track.replaceChildren(...tabs);
     panelsEl.replaceChildren(...listKeys().map((key) => {
       const p = document.createElement("section");
       p.className = "panel";
       p.id = "panel-" + key;
       p.dataset.key = key;
+      p.dataset.tint = tintOf(key);
       p.setAttribute("role", "tabpanel");
       p.setAttribute("aria-label", storeName(key));
       return p;
@@ -153,7 +148,7 @@
       updateTarget();
     }
     firstRender = false;
-    updateIndicator();
+    paintAwning();
   }
 
   function renderStatus() {
@@ -200,17 +195,31 @@
   const qaName = qaForm.querySelector(".qa-name");
   const qaQty = qaForm.querySelector(".qa-qty");
   const suggestBox = document.getElementById("qa-suggest");
+  // While typing, the tab bar makes room for the keyboard (app.css). It comes back a moment after the
+  // field is left, so the tap that left it still lands where it was aimed.
+  let typingTimer = null;
+  qaForm.addEventListener("focusin", (e) => {
+    clearTimeout(typingTimer);
+    if (e.target.matches("input")) document.body.classList.add("typing");
+  });
+  qaForm.addEventListener("focusout", () => {
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      if (!qaForm.contains(document.activeElement)) document.body.classList.remove("typing");
+    }, 300);
+  });
 
-  function updateIndicator() {
+  // The awning takes the colour of the list on screen, and blends into the next one while swiping.
+  const awning = document.getElementById("awning");
+  function paintAwning() {
     const tl = tabList();
-    if (!tl.length || !indicator) return;
+    if (!tl.length) return;
     const f = Math.max(0, Math.min(tl.length - 1, panelsEl.scrollLeft / (panelsEl.clientWidth || 1)));
     const i = Math.floor(f);
-    const t = f - i;
-    const a = tl[i];
-    const b = tl[Math.min(i + 1, tl.length - 1)];
-    indicator.style.width = a.offsetWidth + (b.offsetWidth - a.offsetWidth) * t + "px";
-    indicator.style.transform = "translateX(" + (a.offsetLeft + (b.offsetLeft - a.offsetLeft) * t) + "px)";
+    const bar = (t) => "var(--" + t.dataset.tint + "-bar)";
+    const share = Math.round((1 - (f - i)) * 100);
+    awning.style.setProperty("--bar", share === 100 ? bar(tl[i])
+      : "color-mix(in srgb, " + bar(tl[i]) + " " + share + "%, " + bar(tl[Math.min(i + 1, tl.length - 1)]) + ")");
   }
 
   function updateTarget() {
@@ -225,9 +234,13 @@
     activeKey = key;
     tabList().forEach((t) => t.setAttribute("aria-selected", t.dataset.key === key ? "true" : "false"));
     const t = track.querySelector('.tab[data-key="' + key + '"]');
-    if (t) tabsEl.scrollTo({ left: t.offsetLeft - tabsEl.clientWidth / 2 + t.clientWidth / 2, behavior: opts.instant ? "auto" : "smooth" });
+    document.querySelectorAll(".qa-wrap, #sheet").forEach((el) => { el.dataset.tint = tintOf(key); });
+    if (t) tabsEl.scrollTo({ left: t.offsetLeft - track.firstElementChild.offsetLeft, behavior: opts.instant ? "auto" : "smooth" });
     if (opts.scroll) panelsEl.scrollTo({ left: document.getElementById("panel-" + key).offsetLeft, behavior: opts.instant ? "auto" : "smooth" });
     history.replaceState(null, "", "#store-" + key);
+    // The phone's status bar takes the awning's colour.
+    const bar = getComputedStyle(document.documentElement).getPropertyValue("--" + tintOf(key) + "-bar").trim();
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = bar; });
     updateTarget();
   }
 
@@ -240,7 +253,7 @@
   panelsEl.addEventListener("scroll", () => {
     if (!rafPending) {
       rafPending = true;
-      requestAnimationFrame(() => { rafPending = false; updateIndicator(); });
+      requestAnimationFrame(() => { rafPending = false; paintAwning(); });
     }
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
@@ -251,9 +264,9 @@
   window.addEventListener("resize", () => {
     const p = document.getElementById("panel-" + activeKey);
     if (p) panelsEl.scrollLeft = p.offsetLeft;
-    updateIndicator();
+    paintAwning();
   });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateIndicator);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(paintAwning);
 
   // ---------- toasts with an action ----------
   function actionToast(text, label, onAction) {
@@ -324,9 +337,9 @@
       '<form class="sheet-form" data-sheet-form><div class="sheet-head"><h2 id="sheet-title" tabindex="-1">' + esc(it.name) + "</h2>" +
       (it.tags.length ? '<span class="sheet-sub">for ' + esc(it.tags.join(", ")) + "</span>" : "") + "</div>" +
       '<label class="field"><span class="field-label">Name</span><input name="name" value="' + esc(it.name) + '" maxlength="100" required list="catalog-names" autocomplete="off"></label>' +
-      '<div class="two-col"><label class="field"><span class="field-label">Quantity</span><input name="qty" value="' + esc(it.qtyText) + '" placeholder="2 lb"></label>' +
-      '<label class="field"><span class="field-label">List</span><select name="store">' + options + "</select></label></div>" +
-      '<label class="field"><span class="field-label">Note</span><input name="note" value="' + esc(it.note) + '" maxlength="300" placeholder="the organic kind"></label>' +
+      '<div class="two-col"><label class="field"><span class="field-label">Quantity</span><input name="qty" value="' + esc(it.qtyText) + '"></label>' +
+      '<label class="field"><span class="field-label">Store</span><select name="store">' + options + "</select></label></div>" +
+      '<label class="field"><span class="field-label">Note</span><input name="note" value="' + esc(it.note) + '" maxlength="300" placeholder="Brand, size"></label>' +
       '<div class="sheet-actions"><button class="btn primary grow">Save</button>' +
       '<button type="button" class="btn icon-btn danger" data-delete aria-label="Delete ' + esc(it.name) + '">' + icon("trash", 20, 1.9) + "</button></div></form>";
     const form = sheetBody.querySelector("form");

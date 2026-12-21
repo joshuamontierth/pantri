@@ -1,51 +1,52 @@
 {% extends "base.html" %}
 {% set nav = "catalog" %}
 {% block title %}Catalog · {{ household.name }}{% endblock %}
-{% block content %}
-{% set hid = household.id %}
-<div class="narrow">
-  <div class="page-head">
-    <h1 class="page-title">Catalog</h1>
-    <a class="btn small primary" href="/h/{{ hid }}/catalog/new">{{ icon("plus", 18, 2.2) }}New item</a>
-  </div>
-  <p class="lede">Every item and the stores you buy it at, in order of preference.</p>
-  {% if total > 1 %}
-  <form method="post" action="/h/{{ hid }}/catalog/duplicates" class="dupe-find" data-shows-reading>
+{% from "_stores.html" import store_names as names_of with context %}
+{% block body_class %}wide has-fab{% endblock %}
+{% block awning %}<h1>Catalog</h1>{% endblock %}
+{% block awning_actions %}
+{% if total > 1 %}
+  <form method="post" action="/h/{{ household.id }}/catalog/duplicates" class="scan-form" data-shows-reading>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="btn small">{{ icon("search", 17) }}Find duplicates</button>
+    <button class="btn-bar keep"><span class="label">Find duplicates</span></button>
   </form>
   <div class="scan-overlay" role="status" aria-live="polite" hidden>
     <div class="scan-card">
       <span class="spinner" aria-hidden="true"></span>
       <p class="state-title">Looking for duplicates</p>
-      <p class="state-text">{{ "This can take a little while for a big catalog." if uses_model else "Checking for plurals." }}</p>
     </div>
   </div>
   {% endif %}
-
+{% endblock %}
+{% block content %}
+{% set hid = household.id %}
+<div class="narrow">
+  <a class="fab" href="/h/{{ hid }}/catalog/new">{{ icon("plus", 24, 2.2) }}New item</a>
+  {% if items %}
+  <label class="search">
+    {{ icon("search", 18) }}
+    <input type="search" placeholder="Search {{ items|length }} item{{ 's' if items|length != 1 }}" data-filter="#catalog-list" aria-label="Search catalog">
+  </label>
+  {% endif %}
   {% if total %}
   <nav class="filter-chips" aria-label="Filter by store">
     {% for f in filters %}
-    <a class="filter-chip" href="/h/{{ hid }}/catalog?store={{ f.key }}"{% if f.key == current %} aria-current="true"{% endif %}>
-      {{ f.label }}<span class="filter-count">{{ f.count }}</span>
+    <a class="filter-chip" href="/h/{{ hid }}/catalog?store={{ f.key }}"{% if f.key|string|int(-1) >= 0 %} data-tint="{{ tint(f.key|int) }}"{% elif f.key == "none" %} data-tint="other"{% endif %}{% if f.key == current %} aria-current="true"{% endif %}>
+      {% if f.key != "all" %}<i class="dot" aria-hidden="true"></i>{% endif %}{{ f.label }}<span class="filter-count">{{ f.count }}</span>
     </a>
     {% endfor %}
   </nav>
   {% endif %}
 
   {% if items %}
-  <label class="search">
-    {{ icon("search", 18) }}
-    <input type="search" placeholder="Search {{ items|length }} item{{ 's' if items|length != 1 }}" data-filter="#catalog-list" aria-label="Search catalog">
-  </label>
-  <ul class="rows" id="catalog-list">
+  <ul class="rows cols" id="catalog-list">
     {% for c in items %}
     <li data-filter-text="{{ c.name|lower }}">
       <a class="row-item link-row" href="/h/{{ hid }}/catalog/{{ c.id }}">
         <span class="grow">
           <span class="row-title">{{ c.name }}</span>
           <span class="rank-summary">
-            {% for r in c.ranks %}{% if not loop.first %} › {% endif %}{{ store_names.get(r.store_id, "?") }}{% else %}No stores yet{% endfor %}
+            {{ names_of(c.ranked_store_ids, store_names, "No stores yet") }}
           </span>
         </span>
         {{ icon("chevron-right", 18) }}
@@ -55,14 +56,12 @@
   </ul>
   {% elif total and current == "none" %}
   <div class="state">
-    <span class="state-mark">{{ icon("check", 28, 2.4) }}</span>
     <p class="state-title">Every item has a store</p>
-    <p class="state-text">Nothing left without a store.</p>
   </div>
   {% elif total %}
-  <p class="muted">No items are ranked at {{ current_label }} yet.</p>
+  <div class="state"><p class="state-title">Nothing at {{ current_label }}</p></div>
   {% else %}
-  <p class="muted">No items yet. Items land here when you write recipes or save something you typed on a list.</p>
+  <div class="state"><p class="state-title">No items yet</p></div>
   {% endif %}
 </div>
 {% endblock %}

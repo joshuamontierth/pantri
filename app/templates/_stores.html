@@ -1,0 +1,4 @@
+{# Store names, each with its colour. Import "with context". #}
+{% macro store_names(ids, names, empty="") -%}
+{% for id in ids %}<span class="store" data-tint="{{ tint(id) }}"><i class="dot" aria-hidden="true"></i>{{ names.get(id, "?") }}</span>{% if not loop.last %}<span class="sr-only">, then</span> {% endif %}{% else %}{{ empty }}{% endfor %}
+{%- endmacro %}

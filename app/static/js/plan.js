@@ -22,8 +22,6 @@
   const icon = (name, size, stroke) => '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
     (stroke || 1.9) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>";
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const ORDINALS = ["1st", "2nd", "3rd"];
-  const ordinal = (i) => ORDINALS[i] || i + 1 + "th";
 
   // Checks and store picks survive changing a multiplier, keyed by ingredient.
   const choices = {};
@@ -53,11 +51,11 @@
   // ---------- step 1: choose recipes ----------
   function renderChoose(sel) {
     const recipes = view.recipes;
-    let h = (sel.back ? '<a class="back-link" href="' + esc(sel.back) + '">' + icon("back", 18) + "Meals</a>"
-      : '<a class="back-link" href="/h/' + hid + '/recipes">' + icon("back", 18) + "Recipes</a>") +
+    let h = (sel.back ? '<a class="back-link" href="' + esc(sel.back) + '">' + icon("back", 22) + "Meals</a>"
+      : '<a class="back-link" href="/h/' + hid + '/recipes">' + icon("back", 22) + "Recipes</a>") +
       '<h1 class="page-title">Choose recipes</h1>';
     if (!recipes.length) {
-      root.innerHTML = h + '<p class="lede">No recipes yet. <a href="/h/' + hid + '/recipes/new">Create one</a></p>';
+      root.innerHTML = h + '<div class="state"><p class="state-title">No recipes yet</p><a class="btn primary" href="/h/' + hid + '/recipes/new">New recipe</a></div>';
       return;
     }
     h += '<form class="stack" data-choose>' +
@@ -151,13 +149,15 @@
         (qty ? '<span class="pick-qty">' + esc(qty) + "</span>" : "") + "</span>" +
         (row.tags.length > 1 ? '<span class="item-tags">for ' + esc(row.tags.join(", ")) + "</span>" : "") +
         (row.onList.length ? '<span class="on-list">Already on ' + esc(row.onList.join(", ")) + "</span>" : "") +
-        '</span></label><select class="pick-store" aria-label="Store for ' + esc(row.name) + '">' +
-        (row.ranked.length ? '<optgroup label="Your stores for this">' + row.ranked.map((id, i) => opt(String(id), storeName(id) + " · " + ordinal(i))).join("") + "</optgroup>" : "") +
+        '</span></label><select class="pick-store" data-tint="' + tintOf(row.store) + '" aria-label="Store for ' + esc(row.name) + '">' +
+        (row.ranked.length ? '<optgroup label="Your stores for this">' + row.ranked.map((id) => opt(String(id), storeName(id))).join("") + "</optgroup>" : "") +
         (row.others.length ? '<optgroup label="Other stores">' + row.others.map((s) => opt(String(s.id), s.name)).join("") + "</optgroup>" : "") +
         opt("none", view.other) + "</select></li>";
     });
     return h + "</ul>";
   }
+
+  const tintOf = (key) => window.App.tint(view.stores.map((s) => s.id), key);
 
   let current = null; // {sel, rows}
 
@@ -166,15 +166,15 @@
     if (!list.length) { location.replace("#"); return; }
     const back = hashFor("choose", sel.ids, sel.mult, sel.back);
     root.innerHTML =
-      (sel.back ? '<a class="back-link" href="' + esc(sel.back) + '">' + icon("back", 18) + "Meals</a>"
-        : '<a class="back-link" href="' + back + '">' + icon("back", 18) + "Recipes</a>") +
+      (sel.back ? '<a class="back-link" href="' + esc(sel.back) + '">' + icon("back", 22) + "Meals</a>"
+        : '<a class="back-link" href="' + back + '">' + icon("back", 22) + "Recipes</a>") +
       '<h1 class="page-title">Choose ingredients</h1>' +
       '<div class="plan-recipes">' + list.map(({ recipe, text }) =>
         '<div class="plan-recipe"><span class="row-title">' + esc(recipe.name) + '</span><div class="plan-scale"><label>× ' +
         '<input class="mult" data-recipe="' + recipe.id + '" value="' + esc(text) + '" inputmode="decimal" aria-label="Multiplier for ' + esc(recipe.name) + '"></label></div></div>').join("") +
       "</div>" +
       '<a class="small-link" href="' + back + '">Add or remove recipes</a>' +
-      '<div class="pick-tools"><span class="section-label">Check what you need</span><button type="button" class="linklike" data-select-all>Select all</button></div>' +
+      '<div class="pick-tools"><span class="section-label">Ingredients you need</span><button type="button" class="linklike" data-select-all>Select all</button></div>' +
       '<div id="plan-rows"></div>' +
       '<div class="sticky-actions"><button type="button" class="btn primary grow apply-btn" data-apply><span class="apply-main"></span><span class="apply-sub"></span></button></div>';
     current = { sel };
@@ -217,6 +217,7 @@
       if (choice.on) App.buzz(8);
     } else if (e.target.matches(".pick-store")) {
       choice.store = e.target.value;
+      e.target.dataset.tint = tintOf(choice.store);
       if (!choice.on) { choice.on = true; row.classList.add("on"); row.querySelector("[data-include]").checked = true; }
     }
     current.rows.forEach((r) => { if (r.key === key) { r.on = !!choice.on; r.store = choice.store || r.store; } });

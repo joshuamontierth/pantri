@@ -1,18 +1,25 @@
 {% extends "base.html" %}
 {% set nav = "recipes" %}
 {% block title %}{{ recipe.name }} · Recipes{% endblock %}
+{% from "_stores.html" import store_names as names_of with context %}
+{% block body_class %}wide{% endblock %}
 {% block content %}
 {% set hid = household.id %}
 <div class="narrow">
-  <a class="back-link" href="/h/{{ hid }}/recipes">{{ icon("chevron-left", 18) }}Recipes</a>
-  {% if copied %}<p class="alert success">Copied into {{ household.name }}. Ingredients that were new here have no stores yet. <a href="/h/{{ hid }}/catalog">Set their stores</a></p>{% endif %}
+  <div class="backbar">
+    <a class="back-link" href="/h/{{ hid }}/recipes">{{ icon("chevron-left", 22) }}Recipes</a>
+    <a class="btn small" href="/h/{{ hid }}/recipes/{{ recipe.id }}/edit">{{ icon("pencil", 18) }}Edit</a>
+  </div>
+  {% if copied %}<p class="alert success">Copied into {{ household.name }}. <a href="/h/{{ hid }}/catalog">Set stores for new ingredients</a></p>{% endif %}
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   {% if notice %}<p class="alert info">{{ notice }}</p>{% endif %}
   <h1 class="page-title">{{ recipe.name }}</h1>
   {% if source_site %}<a class="source-link" href="{{ recipe.source_url }}" target="_blank" rel="noopener noreferrer">{{ source_site }}{{ icon("external", 15, 2) }}</a>{% endif %}
 
-  <a class="btn primary block" href="/h/{{ hid }}/plan#step=pick&amp;r={{ recipe.id }}">Add to lists</a>
+  <div class="recipe-lead"><a class="btn primary" href="/h/{{ hid }}/plan#step=pick&amp;r={{ recipe.id }}">{{ icon("basket", 22) }}Add to lists</a></div>
 
+  <div class="recipe-cols">
+  <section>
   <h2 class="section-label">Ingredients</h2>
   <ul class="rows">
     {% for ing in recipe.ingredients %}
@@ -21,7 +28,7 @@
         <span class="grow">
           <span class="row-title">{{ ing.catalog_item.name }}</span>
           <span class="rank-summary">
-            {% for r in ing.catalog_item.ranks %}{% if not loop.first %} › {% endif %}{{ store_names.get(r.store_id, "?") }}{% else %}{{ OTHER_LABEL }}{% endfor %}
+            {{ names_of(ing.catalog_item.ranked_store_ids, store_names, OTHER_LABEL) }}
           </span>
         </span>
         {% if ing.amount is not none %}<span class="qty">{{ format_part(ing.amount, ing.unit) }}</span>{% endif %}
@@ -30,6 +37,8 @@
     {% endfor %}
   </ul>
 
+  </section>
+  <section>
   {% if steps %}
   <div class="dir-head">
     <h2 class="section-label">Directions</h2>
@@ -47,19 +56,16 @@
     {% endif %}
     {% endfor %}
   </ol>
-  <p class="field-hint dir-hint">Tap a step to mark it done.</p>
   {% endif %}
   {% else %}
   <h2 class="section-label">Directions</h2>
-  <div class="dir-empty">
-    <p>No directions yet. Use Add details to read them from {{ "a photo of the recipe or " if scan_enabled() }}a link to it.</p>
-  </div>
+  <p class="muted">No directions yet</p>
   {% endif %}
+  </section>
+  </div>
 
   <div class="form-actions mt-lg">
-    <a class="btn" href="/h/{{ hid }}/recipes/{{ recipe.id }}/edit">Edit</a>
     {% with import_base="/h/" ~ hid ~ "/recipes/" ~ recipe.id, import_label="Add details", import_title="Add details",
-            import_hint="Fills in directions, missing ingredients and missing amounts. Nothing this recipe already has is changed.",
             import_small=false %}{% include "recipes/_import.html" %}{% endwith %}
     {% if other_households %}
     <details class="copy-menu">
