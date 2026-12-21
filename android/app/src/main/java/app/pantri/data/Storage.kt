@@ -55,6 +55,19 @@ class Settings(context: Context) {
         get() = prefs.getString("data_owner", "") ?: ""
         set(v) = prefs.edit().putString("data_owner", v).apply()
 
+    /** The home address as typed, and where it is (looked up when it was saved). Stays on this phone. */
+    var homeAddress: String
+        get() = prefs.getString("home_address", "") ?: ""
+        private set(v) = prefs.edit().putString("home_address", v).apply()
+
+    val homePoint: Pair<Double, Double>?
+        get() = prefs.getString("home_point", null)?.split(",")?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+
+    fun setHome(address: String, point: Pair<Double, Double>?) {
+        homeAddress = address
+        prefs.edit().putString("home_point", point?.let { "${it.first},${it.second}" }).apply()
+    }
+
     fun signOut() {
         prefs.edit().remove("token").remove("households").apply()
     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.pantri.data.Api
+import app.pantri.data.HomePlace
 import app.pantri.data.LocalStore
 import app.pantri.data.Settings
 import app.pantri.data.SyncEngine
@@ -14,10 +15,12 @@ class PantriApp : Application() {
     lateinit var api: Api
     lateinit var store: LocalStore
     lateinit var engine: SyncEngine
+    lateinit var home: HomePlace
 
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        home = HomePlace(this, settings)
         api = Api(settings)
         store = LocalStore(filesDir)
         engine = SyncEngine(this, settings, api, store)
