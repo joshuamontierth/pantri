@@ -1,25 +1,17 @@
 package app.pantri.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,49 +19,38 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.roundToInt
 import app.pantri.data.Connection
 import app.pantri.data.LocalItem
 import app.pantri.data.LocalView
@@ -90,22 +71,18 @@ fun ListsScreen(vm: AppViewModel, view: LocalView, status: SyncStatus, snackbar:
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = colors.paper,
+    Page(
+        snackbar,
         topBar = {
-            Column(Modifier.background(colors.paper)) {
-                TopNav(Screen.Lists, status, onTab = vm::tab, onSettings = { vm.go(Screen.Settings) })
-                StoreTabs(view, pager)
-            }
+            StoreAwning(view, pager, status, onSettings = { vm.go(Screen.Settings) })
         },
         bottomBar = {
             // Scan a shopping list: like the website, only with the reader set up, and it needs a connection.
             val onScan = if (!vm.scanEnabled) null else {
                 { if (status.connection == Connection.Offline) vm.message("Reading a list needs a connection.") else scanning = true }
             }
-            QuickAdd(vm, view, currentStore, onScan)
+            Tinted(storeTint(view, currentStore)) { QuickAdd(vm, view, currentStore, onScan) }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -119,7 +96,8 @@ fun ListsScreen(vm: AppViewModel, view: LocalView, status: SyncStatus, snackbar:
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { listIds.getOrNull(it) ?: -1L }) { page ->
-                StoreList(vm, view, listIds.getOrNull(page), onEdit = { editing = it })
+                val store = listIds.getOrNull(page)
+                Tinted(storeTint(view, store)) { StoreList(vm, view, store, onEdit = { editing = it }) }
             }
         }
     }
@@ -132,42 +110,45 @@ fun ListsScreen(vm: AppViewModel, view: LocalView, status: SyncStatus, snackbar:
     if (scanning) ScanListSheet(vm, onDismiss = { scanning = false })
 }
 
+/** The stores' names along the awning, the open one first. Names and colour both travel with your finger as you swipe. */
 @Composable
-private fun StoreTabs(view: LocalView, pager: PagerState) {
+private fun StoreAwning(view: LocalView, pager: PagerState, status: SyncStatus, onSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val selected = pager.currentPage.coerceIn(0, view.listIds.lastIndex)
-    Column {
-    ScrollableTabRow(
-        selectedTabIndex = selected,
-        containerColor = colors.paper,
-        contentColor = colors.ink,
-        edgePadding = 8.dp,
-        indicator = { positions ->
-            if (selected < positions.size) {
-                TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(positions[selected]), height = 3.dp, color = colors.accent)
-            }
-        },
-        divider = {},
-    ) {
-        view.listIds.forEachIndexed { i, id ->
-            val count = view.count(id)
-            Tab(
-                selected = i == selected,
-                onClick = { scope.launch { pager.animateScrollToPage(i) } },
-                selectedContentColor = colors.ink,
-                unselectedContentColor = colors.ink2,
-            ) {
-                Row(Modifier.padding(horizontal = 6.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(view.storeName(id), fontSize = 16.sp, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium)
-                    if (count > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Text("$count", fontSize = 14.sp, color = colors.ink3, fontWeight = FontWeight.SemiBold)
+    val scroll = rememberScrollState()
+    val last = view.listIds.lastIndex
+    val lefts = remember(view.listIds) { mutableStateMapOf<Int, Float>() }
+    fun at() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, last.toFloat())
+    LaunchedEffect(view.listIds) {
+        snapshotFlow {
+            val i = at().toInt()
+            val a = lefts[i]
+            if (a == null) null else lerp(a, lefts[i + 1] ?: a, at() - i)
+        }.collect { x -> if (x != null) scroll.scrollTo(x.roundToInt()) }
+    }
+    val tints = view.listIds.map { storeTint(view, it).bar }
+    val i = at().toInt()
+    Awning(lerp(tints[i], tints[(i + 1).coerceAtMost(last)], at() - i)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val room = maxWidth
+            Row(Modifier.horizontalScroll(scroll)) {
+                view.listIds.forEachIndexed { n, id ->
+                    val on = n == pager.currentPage
+                    val fade by animateFloatAsState(if (on) 1f else 0.66f, label = "store")
+                    val count = view.count(id)
+                    Row(
+                        Modifier.onGloballyPositioned { lefts[n] = it.positionInParent().x }.widthIn(min = if (n == last) room else 0.dp)
+                            .selectable(on, role = Role.Tab) { scope.launch { pager.animateScrollToPage(n) } }
+                            .heightIn(min = 64.dp).padding(start = Gutter, end = Space.xs).alpha(fade),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(view.storeName(id), style = type.headlineLarge, color = colors.onSurface, maxLines = 1)
+                        if (count > 0) Text("$count", Modifier.align(Alignment.Top).padding(top = 14.dp), style = type.labelLarge, color = colors.onSurface)
                     }
                 }
             }
         }
-    }
-    HorizontalDivider(color = colors.rule)
+        SyncPill(status, onSettings)
+        IconAction(AppIcons.Gear, "Settings", onSettings)
     }
 }
 
@@ -200,23 +181,24 @@ private fun StoreList(vm: AppViewModel, view: LocalView, storeId: Long?, onEdit:
         }
     }
 
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (unchecked.isEmpty() && checked.isEmpty()) {
-            item(key = "empty") { EmptyState("Nothing on ${view.storeName(storeId)}", "Add something below.") }
-        } else if (unchecked.isEmpty()) {
-            item(key = "done") { EmptyState("All done here", "Clear the checked items when you're finished.") }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = UnderAwning, bottom = Space.xl)) {
+        if (unchecked.isEmpty()) {
+            item(key = "empty") { Box(Modifier.animateItem()) { EmptyState(if (checked.isEmpty()) "Nothing on ${view.storeName(storeId)}" else "All done") } }
         }
         items(order, key = { it.uiKey }) { item ->
             ReorderableItem(reorderState, key = item.uiKey) { isDragging ->
                 ItemRow(
                     item = item,
                     lifted = isDragging,
-                    onToggle = { vm.setChecked(item, true) },
+                    onToggle = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        vm.setChecked(item, true)
+                    },
                     onClick = { onEdit(item) },
                     handle = {
                         Icon(
-                            AppIcons.Grip, "Drag to reorder",
-                            Modifier.size(48.dp).padding(12.dp).draggableHandle(
+                            AppIcons.Grip, "Move ${item.name}",
+                            Modifier.size(48.dp).padding(14.dp).draggableHandle(
                                 onDragStarted = {
                                     dragging = true
                                     dragOrder = ordered().map { it.uiKey }
@@ -229,7 +211,7 @@ private fun StoreList(vm: AppViewModel, view: LocalView, storeId: Long?, onEdit:
                                     else dragOrder = null
                                 },
                             ),
-                            tint = colors.ink3,
+                            tint = colors.outline,
                         )
                     },
                 )
@@ -237,18 +219,14 @@ private fun StoreList(vm: AppViewModel, view: LocalView, storeId: Long?, onEdit:
         }
         if (checked.isNotEmpty()) {
             item(key = "checked-head") {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("Checked · ${checked.size}", Modifier.weight(1f))
-                    Text(
-                        "Clear checked",
-                        Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.clearChecked(checked) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = colors.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    )
+                SectionHeader("Checked", Modifier.animateItem().padding(start = Gutter, end = Space.s)) {
+                    TextAction("Clear checked", { vm.clearChecked(checked) })
                 }
-                HorizontalDivider(color = colors.rule)
             }
             items(checked, key = { it.uiKey }) { item ->
-                ItemRow(item = item, lifted = false, onToggle = { vm.setChecked(item, false) }, onClick = { onEdit(item) }, handle = null)
+                Box(Modifier.animateItem()) {
+                    ItemRow(item = item, lifted = false, onToggle = { vm.setChecked(item, false) }, onClick = { onEdit(item) }, handle = null)
+                }
             }
         }
     }
@@ -256,69 +234,58 @@ private fun StoreList(vm: AppViewModel, view: LocalView, storeId: Long?, onEdit:
 
 @Composable
 private fun ItemRow(item: LocalItem, lifted: Boolean, onToggle: () -> Unit, onClick: () -> Unit, handle: (@Composable () -> Unit)?) {
-    Column(Modifier.background(if (lifted) colors.sheet else colors.paper)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp).padding(start = 4.dp, end = if (handle == null) 16.dp else 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CheckBox(item.checked, onToggle)
-            Column(Modifier.weight(1f).padding(vertical = 10.dp, horizontal = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.name,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (item.checked) colors.ink3 else colors.ink,
-                        textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (item.pending) {
-                        Spacer(Modifier.width(8.dp))
-                        Dot(colors.rule2, 7) // not on the server yet
-                    }
-                }
-                val sub = listOfNotNull(item.note.ifBlank { null }, item.tags.takeIf { it.isNotEmpty() }?.let { "for " + it.joinToString(", ") })
-                if (sub.isNotEmpty()) {
-                    Text(sub.joinToString(" · "), fontSize = 14.sp, color = colors.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (item.qty.isNotBlank()) {
+    val bg by animateColorAsState(if (lifted) colors.surfaceContainerHigh else colors.surface, label = "row")
+    Row(
+        Modifier.fillMaxWidth().shadow(if (lifted) 6.dp else 0.dp, if (lifted) ControlShape else RectangleShape).background(bg)
+            .clickable(onClick = onClick).heightIn(min = 56.dp).padding(start = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CheckBox(item.checked, onToggle, label = item.name)
+        Column(Modifier.weight(1f).padding(start = Space.xs, top = Space.s, bottom = Space.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(
-                    item.qty,
-                    Modifier.padding(start = 8.dp),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (item.checked) colors.ink3 else colors.accent,
-                    maxLines = 1,
+                    item.name, Modifier.weight(1f, fill = false), style = type.titleSmall,
+                    color = if (item.checked) colors.onSurfaceVariant else colors.onSurface,
+                    textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                if (item.pending) Dot(colors.outline, 6.dp) // not on the server yet
             }
-            handle?.invoke()
+            if (item.note.isNotBlank()) Text(item.note, style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.tags.isNotEmpty() && !item.checked) {
+                Text("for " + item.tags.joinToString(", "), style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        HorizontalDivider(Modifier.padding(start = 56.dp), color = colors.rule)
+        if (item.qty.isNotBlank()) Amount(item.qty, on = !item.checked)
+        if (handle != null) handle() else Spacer(Modifier.width(Space.s))
     }
 }
 
-@Composable
-fun EmptyState(title: String, text: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.ink)
-        Spacer(Modifier.size(6.dp))
-        Text(text, fontSize = 15.sp, color = colors.ink2)
-    }
-}
-
+/** Add an item to the open list. The amount and the add button come out once you start; the scan button makes way. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickAdd(vm: AppViewModel, view: LocalView, storeId: Long?, onScan: (() -> Unit)?) {
     var name by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("") }
+    val nameFocus = remember { MutableInteractionSource() }
+    val qtyFocus = remember { MutableInteractionSource() }
+    val inName by nameFocus.collectIsFocusedAsState()
+    val inQty by qtyFocus.collectIsFocusedAsState()
     val typed = name.trim()
+    val writing = inName || inQty || typed.isNotEmpty() || qty.isNotEmpty()
     val suggestions = remember(typed, view.catalog) {
         if (typed.isEmpty()) emptyList()
         else view.catalog.filter { it.name.contains(typed, ignoreCase = true) && !it.name.equals(typed, ignoreCase = true) }
             .sortedBy { !it.name.startsWith(typed, ignoreCase = true) }
             .take(5)
+    }
+    // Done typing: with nothing written the bar goes back to how it was.
+    val keyboard = WindowInsets.isImeVisible
+    val focus = LocalFocusManager.current
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboard) {
+        if (wasOpen && !keyboard) focus.clearFocus()
+        wasOpen = keyboard
     }
     fun add(n: String, store: Long?) {
         vm.addItem(n, qty, store)
@@ -326,57 +293,46 @@ private fun QuickAdd(vm: AppViewModel, view: LocalView, storeId: Long?, onScan: 
         qty = ""
     }
 
-    Column(Modifier.background(colors.sheet).navigationBarsPadding().imePadding()) {
-        HorizontalDivider(color = colors.rule)
+    Column(Modifier.fillMaxWidth().background(colors.surfaceContainer).navigationBarsPadding().imePadding().readable()) {
         for (s in suggestions) {
             val usual = view.usualStore(s.name)
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    s.name,
-                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { add(s.name, storeId) }.padding(horizontal = 8.dp, vertical = 12.dp),
-                    fontSize = 16.sp, fontWeight = FontWeight.Medium, color = colors.ink,
+                    s.name, Modifier.weight(1f).clickable { add(s.name, storeId) }.padding(start = 28.dp, end = Space.s, top = Space.m, bottom = Space.m),
+                    style = type.titleSmall, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (usual != storeId) {
-                    Text(
-                        "+ ${view.storeName(usual)}",
-                        Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, colors.rule2, RoundedCornerShape(8.dp))
-                            .clickable { add(s.name, usual) }.padding(horizontal = 10.dp, vertical = 7.dp),
-                        fontSize = 14.sp, color = colors.ink2, fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                if (usual != storeId) TextAction(view.storeName(usual), { add(s.name, usual) }, icon = AppIcons.Plus)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Out of the way while typing, as on the website.
-            if (onScan != null && typed.isEmpty()) {
-                Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(colors.field)
-                        .border(1.dp, colors.rule2, RoundedCornerShape(12.dp)).clickable(onClick = onScan),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(AppIcons.Scan, "Scan a shopping list", tint = colors.ink)
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-            InlineField(
-                value = name, onValueChange = { name = it }, placeholder = "Add to ${view.storeName(storeId)}",
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (typed.isNotEmpty()) add(typed, storeId) }),
-            )
-            Spacer(Modifier.width(8.dp))
-            InlineField(
-                value = qty, onValueChange = { qty = it }, placeholder = "Qty", modifier = Modifier.width(72.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (typed.isNotEmpty()) add(typed, storeId) }),
-            )
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(if (typed.isEmpty()) colors.rule else colors.primary)
-                    .clickable(enabled = typed.isNotEmpty()) { add(typed, storeId) },
-                contentAlignment = Alignment.Center,
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 52.dp).clip(CircleShape).background(colors.surface),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(AppIcons.Plus, "Add", tint = if (typed.isEmpty()) colors.ink3 else colors.primaryInk)
+                InlineField(
+                    name, { name = it }, "Add to ${view.storeName(storeId)}", nameFocus, Modifier.weight(1f).padding(start = Space.l),
+                    KeyboardCapitalization.Sentences, onDone = { if (typed.isNotEmpty()) add(typed, storeId) },
+                )
+                AnimatedVisibility(writing, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        VerticalDivider(Modifier.height(24.dp), color = colors.outlineVariant)
+                        InlineField(
+                            qty, { qty = it }, "Qty", qtyFocus, Modifier.width(80.dp).padding(horizontal = Space.m),
+                            KeyboardCapitalization.None, onDone = { if (typed.isNotEmpty()) add(typed, storeId) },
+                        )
+                    }
+                }
+                // Out of the way while typing, as on the website.
+                if (onScan != null && !writing) IconAction(AppIcons.Scan, "Scan a shopping list", onScan, Modifier.padding(end = Space.xs), tint = colors.primary)
+            }
+            AnimatedVisibility(writing, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                FilledIconButton(
+                    onClick = { add(typed, storeId) }, enabled = typed.isNotEmpty(), modifier = Modifier.padding(start = Space.s).size(52.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = barColor, contentColor = Color.White,
+                        disabledContainerColor = colors.surfaceContainerHighest, disabledContentColor = colors.onSurfaceVariant,
+                    ),
+                ) { Icon(AppIcons.Plus, "Add") }
             }
         }
     }
@@ -384,28 +340,17 @@ private fun QuickAdd(vm: AppViewModel, view: LocalView, storeId: Long?, onScan: 
 
 @Composable
 private fun InlineField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    value: String, onValueChange: (String) -> Unit, placeholder: String, focus: MutableInteractionSource, modifier: Modifier,
+    capitalization: KeyboardCapitalization, onDone: () -> Unit,
 ) {
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        singleLine = true,
-        textStyle = TextStyle(fontSize = 16.sp, color = colors.ink, fontFamily = Grotesk),
-        cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
+        value = value, onValueChange = onValueChange, modifier = modifier, singleLine = true, interactionSource = focus,
+        textStyle = type.bodyLarge.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { inner ->
-            Box(
-                Modifier.heightIn(min = 48.dp).clip(RadiusShape).background(colors.field).border(1.dp, colors.rule2, RadiusShape).padding(horizontal = 12.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) Text(placeholder, fontSize = 16.sp, color = colors.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(placeholder, style = type.bodyLarge, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 inner()
             }
         },
@@ -426,41 +371,19 @@ private fun EditSheet(vm: AppViewModel, view: LocalView, item: LocalItem, onDism
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = colors.sheet) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(item.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = colors.ink)
-            Field(name, { name = it }, label = "Name", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-            Field(qty, { qty = it }, label = "Quantity", placeholder = "e.g. 2 lb or 1 1/2 cups")
-            Field(note, { note = it }, label = "Note", placeholder = "Brand, size…", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-            Column {
-                SectionLabel("Store", Modifier.padding(bottom = 8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (id in view.listIds) {
-                        val on = id == store
-                        Text(
-                            view.storeName(id),
-                            Modifier.clip(RadiusShape)
-                                .background(if (on) colors.accentWash else colors.sheet)
-                                .border(1.dp, if (on) colors.accent else colors.rule2, RadiusShape)
-                                .clickable { store = id }
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                            fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (on) colors.ink else colors.ink2,
-                        )
-                    }
-                }
+    AppSheet(item.name, onDismiss, sheetState) {
+        Field(name, { name = it }, label = "Name", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        Field(qty, { qty = it }, label = "Quantity", placeholder = "2 lb, 1 1/2 cups")
+        Field(note, { note = it }, label = "Note", placeholder = "Brand, size", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            FieldLabel("Store")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                for (id in view.listIds) Chip(view.storeName(id), id == store, { store = id }, leading = { Box(Modifier.padding(start = Space.s)) { Dot(storeTint(view, id).ink) } })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton("Save", onClick = { close { vm.saveItem(item, name, qty, note, store) } }, modifier = Modifier.weight(1f), enabled = name.isNotBlank())
-                Box(
-                    Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, colors.danger.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                        .clickable { close { vm.deleteItem(item) } },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(AppIcons.Trash, "Delete", tint = colors.danger) }
-            }
+        }
+        Row(Modifier.padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(AppIcons.Trash, "Delete", { close { vm.deleteItem(item) } }, tint = colors.error)
+            PrimaryButton("Save", onClick = { close { vm.saveItem(item, name, qty, note, store) } }, modifier = Modifier.weight(1f), enabled = name.isNotBlank())
         }
     }
 }

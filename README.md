@@ -2,7 +2,7 @@
 
 Pantri is a self-hosted, mobile-first shopping list and meal planner for a household. Each store has its own list, recipes know which stores you buy each ingredient at, and adding recipes drops the ingredients onto the right lists. See [SPEC.md](SPEC.md) for the full feature spec.
 
-- **Households:** shared groups of lists. Invite people by username. A household can have several admins, and you can belong to more than one household. The gear in the top bar opens settings, including switching households.
+- **Households:** shared groups of lists. Invite people by username. A household can have several admins, and you can belong to more than one household. The gear opens settings, including switching households.
 - **Stores and lists:** one list per store, plus an "Other" list for items without a store. Swipe between stores. Drag to reorder, tap to check off, then "Clear checked" (with undo). New items go to the store you're viewing; suggestions offer a one-tap "+ usual store" when an item normally comes from somewhere else. Changes from other people appear live.
 - **Catalog:** each item has a ranked list of stores (1st, 2nd, 3rd…). Filter by store, or by "Other" to find items that still need one; the filter is remembered. Merge two items that are the same thing, or let **Find duplicates** suggest them. See [Merging and duplicates](#merging-and-duplicates).
 - **Recipes:** ingredients have amounts and units, plus directions and an optional link to where the recipe came from. Pick one or more recipes, scale them with a multiplier, check the ingredients you need, and choose a store for each. They're added to those lists and merged with what's already there (1 cup + 4 tbsp = 1¼ cups, 1 gal + 4 cups = 1¼ gal; US measures).
@@ -99,12 +99,12 @@ Nothing it already has is changed: the name, existing amounts and existing direc
 
 ## Meal calendar
 
-**Meals** in the top bar shows a week with a lunch and a dinner for each day. Weeks run Saturday to Friday; change the first day in **Settings → Meal calendar** (it's the same for everyone in the household). Use the arrows for other weeks, and **Today** to come back.
+**Meals** shows a week with a lunch and a dinner for each day. Weeks run Saturday to Friday; change the first day in **Settings → Weeks start on** (it's the same for everyone in the household). Use the arrows for other weeks, and **Today** to come back.
 
-- Tap **Add** on a lunch or dinner. Check one or more recipes (search if you have many), type a meal without a recipe, or both.
+- Tap **+** on a lunch or dinner. Check one or more recipes (search if you have many), type a meal without a recipe, or both.
 - Adding just saves the meal and keeps you on the week, so you can plan every meal first.
 - Tap a recipe on the calendar to open it; **×** removes it from that meal. A recipe that's deleted later stays on past meals by name.
-- Then **Choose meals to shop for**: the week's recipe meals get check boxes, with the ones still ahead checked. Uncheck leftovers and repeats, then **Shop for N meals** opens the ingredient picker with those recipes, to check what you need and pick stores. A recipe checked for two meals starts at ×2.
+- Then **Shop for meals**: the week's recipe meals get check boxes, with the ones still ahead checked. Uncheck leftovers and repeats, then **Shop for N meals** opens the ingredient picker with those recipes, to check what you need and pick stores. A recipe checked for two meals starts at ×2.
 - After adding the ingredients, you're back on the week you were looking at (not the lists).
 - Changing the calendar needs a connection; it opens as last seen when offline. "Today" follows `TIMEZONE` in `.env` on the website and the phone's own time in the app.
 
@@ -190,6 +190,7 @@ The same pages as the website:
 - **Meals:** the week's lunches and dinners; add recipes or typed meals, and go on to their ingredients (or not, for leftovers), as on the website.
 - **Recipes:** search; new, edit, delete, copy to another household; import from a photo (camera or gallery, up to 4) or a link; **Add details** to fill in what a recipe is missing; read ingredients and directions (tap a step when it's done, keep the screen on); add recipes to the lists with multipliers and a store per ingredient.
 - **Catalog:** filter by store (remembered), search, add, rename, change store rankings, delete.
+- **Open on Recipes at home:** save your home address in **Settings** and the app opens on Recipes while the phone is there, and on Lists anywhere else. The address is kept on the phone, and Android's own address lookup finds it on the map when you save it. It asks for your location once an address is saved; without permission or a quick fix it opens on Lists.
 - **Settings:** stores (add, rename, reorder, delete), switch or create households, invites, members (roles, password reset, remove), rename, leave or delete; account (change password, log out); sign up.
 - **Share to the app:** share a recipe page from Chrome, or recipe photos from Photos, and pick Pantri; it opens in the editor to check and save.
 
@@ -299,3 +300,9 @@ Run the tests (they ignore `.env` and never call a real Ollama server):
 | `app/templates/`, `app/static/` | Server-rendered pages (Jinja2 + htmx), CSS and JS |
 
 Live updates use Server-Sent Events broadcast in-process, so run a **single** worker. The Docker image already does.
+
+### Look
+
+Each main page has a striped awning. Pantri's own colour is beet; each store gets a colour of its own, by the order the stores were added, used for its awning, its check boxes and the dot next to its name. The palette, type and spacing are at the top of `app/static/css/app.css` and in `android/.../ui/Theme.kt`; keep the two the same. The store colours are picked in `app/templating.py` (`_tint`), `app/static/js/app.js` (`tint`) and `Theme.kt` (`storeTint`).
+
+Headings are set in [Gabarito](https://github.com/naipefoundry/gabarito) (SIL Open Font License, `app/static/fonts/Gabarito-OFL.txt`) and everything else in Schibsted Grotesk.

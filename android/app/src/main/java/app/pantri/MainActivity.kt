@@ -9,52 +9,31 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import android.app.Activity
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.platform.LocalView as LocalRootView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pantri.data.Connection
-import app.pantri.ui.AccountScreen
-import app.pantri.ui.AppViewModel
-import app.pantri.ui.CatalogEditScreen
-import app.pantri.ui.CatalogScreen
-import app.pantri.ui.ChangePasswordScreen
-import app.pantri.ui.DuplicatesScreen
-import app.pantri.ui.EditorScreen
-import app.pantri.ui.HouseholdsScreen
-import app.pantri.ui.ListsScreen
-import app.pantri.ui.MealsScreen
-import app.pantri.ui.OutlineButton
-import app.pantri.ui.PlanChooseScreen
-import app.pantri.ui.PlanScreen
-import app.pantri.ui.ReadingOverlay
-import app.pantri.ui.RecipeScreen
-import app.pantri.ui.RecipesScreen
-import app.pantri.ui.ScanReviewScreen
-import app.pantri.ui.Screen
-import app.pantri.ui.SettingsScreen
-import app.pantri.ui.SetupScreen
-import app.pantri.ui.PantriTheme
-import app.pantri.ui.StoresScreen
-import app.pantri.ui.colors
+import app.pantri.data.LocalView
+import app.pantri.data.SyncStatus
+import app.pantri.ui.*
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -64,6 +43,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { PantriTheme { AppRoot(vm) } }
         if (savedInstanceState == null) handleShare(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.returned()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.left()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -116,11 +105,19 @@ private fun AppRoot(vm: AppViewModel) {
             }
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    // White clock and battery over an awning.
+    val dark = isSystemInDarkTheme()
+    val underAwning = !vm.loggedIn || vm.mustChangePassword || vm.householdId < 0 || (vm.screen.isTab && !vm.starting)
+    val root = LocalRootView.current
+    SideEffect {
+        (root.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, root).isAppearanceLightStatusBars = !dark && !underAwning }
+    }
+    Box(Modifier.fillMaxSize().background(colors.surface)) {
         when {
             !vm.loggedIn -> SetupScreen(vm)
             vm.mustChangePassword -> ChangePasswordScreen(vm, forced = true)
             vm.householdId < 0 -> HouseholdsScreen(vm, canGoBack = false)
+            vm.starting -> Unit // a moment, to see whether this is home
             else -> MainScreens(vm, snackbar)
         }
         vm.reading?.let { ReadingOverlay(it) }
@@ -143,14 +140,79 @@ private fun MainScreens(vm: AppViewModel, snackbar: SnackbarHostState) {
     if (vm.householdGone) {
         AlertDialog(
             onDismissRequest = {},
-            containerColor = colors.sheet,
-            title = { Text("Household unavailable") },
+            containerColor = colors.surfaceContainerLow,
+            title = { Text("Household unavailable", style = type.headlineSmall) },
             text = { Text("It was deleted, or you're no longer a member.") },
-            confirmButton = { TextButton(onClick = { vm.forgetHousehold() }) { Text("Pick another", color = colors.ink) } },
+            confirmButton = { TextAction("Pick another", { vm.forgetHousehold() }) },
         )
     }
 
-    val screen = vm.screen
+    val snack = snackbar
+    val place = Place(vm.stack.size, vm.screen)
+    val saved = rememberSaveableStateHolder()
+    val seen = remember { mutableSetOf<String>() }
+    fun key(depth: Int, screen: Screen) = "${vm.householdId}/$depth/$screen"
+    val live = vm.stack.mapIndexed { i, s -> key(i + 1, s) }
+    LaunchedEffect(live) {
+        // Screens still under the open one come back as they were (scrolled, searched); the others start fresh.
+        for (k in seen.toList()) if (k !in live) {
+            saved.removeState(k)
+            seen.remove(k)
+        }
+    }
+
+    @Composable
+    fun show(depth: Int, screen: Screen) {
+        val k = key(depth, screen)
+        seen.add(k)
+        saved.SaveableStateProvider(k) { ScreenContent(vm, screen, view, status, snack) }
+    }
+
+    AnimatedContent(
+        place, Modifier.fillMaxSize().background(colors.surface),
+        transitionSpec = {
+            // Going in slides from the right, coming back from the left; both short.
+            val way = targetState.depth.compareTo(initialState.depth)
+            (fadeIn(tween(200, 40)) + slideInHorizontally(tween(260, easing = LinearOutSlowInEasing)) { way * it / 12 })
+                .togetherWith(fadeOut(tween(90))).using(null)
+        },
+        contentKey = { if (it.screen.isTab) "tabs" else "${it.depth}/${it.screen}" }, label = "screen",
+    ) { at ->
+        if (at.screen.isTab) {
+            val wide = LocalConfiguration.current.screenWidthDp >= 600
+            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            Row(Modifier.fillMaxSize()) {
+                if (wide) NavRail(at.screen, vm::tab)
+                Column(Modifier.weight(1f)) {
+                    // The keyboard opens over the tabs along the bottom, so what's above only makes room for the rest of it.
+                    Box(Modifier.weight(1f).then(if (wide) Modifier else Modifier.consumeWindowInsets(PaddingValues(bottom = NavBarHeight + bottom)))) {
+                        AnimatedContent(
+                            at.screen, transitionSpec = { fadeIn(tween(150, 30)).togetherWith(fadeOut(tween(70))).using(null) }, label = "tab",
+                        ) { tab -> show(1, tab) }
+                    }
+                    if (!wide) NavBar(at.screen, vm::tab)
+                }
+            }
+        } else {
+            show(at.depth, at.screen)
+        }
+    }
+}
+
+private data class Place(val depth: Int, val screen: Screen)
+
+private val Screen.isTab get() = this == Screen.Lists || this == Screen.Meals || this == Screen.Recipes || this == Screen.Catalog
+
+/** The last thing [value] was, so a screen on its way out still has something to show. */
+@Composable
+private fun <T : Any> held(value: T?): T? {
+    val last = remember { mutableStateOf(value) }
+    if (value != null && last.value !== value) last.value = value
+    return value ?: last.value
+}
+
+@Composable
+private fun ScreenContent(vm: AppViewModel, screen: Screen, view: LocalView?, status: SyncStatus, snackbar: SnackbarHostState) {
     // Screens that don't need the household's copy.
     when (screen) {
         Screen.Settings -> return SettingsScreen(vm, status, snackbar)
@@ -159,38 +221,41 @@ private fun MainScreens(vm: AppViewModel, snackbar: SnackbarHostState) {
         Screen.ChangePassword -> return ChangePasswordScreen(vm, forced = false)
         else -> Unit
     }
-    val current = view
-    if (current == null) {
+    if (view == null) {
         // First launch for this household: nothing saved on the phone yet.
-        Column(Modifier.fillMaxSize().background(colors.paper).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (status.connection == Connection.Offline) {
-                        Text("Can't reach the server", fontSize = 20.sp, color = colors.ink)
-                        Text("Your lists will appear once this phone has connected once.", Modifier.padding(top = 6.dp, bottom = 16.dp), color = colors.ink2)
-                        OutlineButton("Settings", onClick = { vm.go(Screen.Settings) })
-                    } else {
-                        CircularProgressIndicator(Modifier.size(36.dp), color = colors.accent)
-                    }
-                }
+        Page(snackbar, topBar = { MainBar("Pantri", status, { vm.go(Screen.Settings) }) }) { padding -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (status.connection == Connection.Offline) {
+                EmptyState("Can't reach the server") { TonalButton("Settings", { vm.go(Screen.Settings) }) }
+            } else {
+                CircularProgressIndicator(Modifier.size(36.dp), color = colors.primary)
             }
-        }
+        } }
         return
     }
+    val editor = held(vm.editor)
+    val scan = held(vm.scanReview)
+    val duplicates = held(vm.duplicates)
+    val gone = when (screen) {
+        Screen.Editor -> vm.editor == null
+        Screen.ScanReview -> vm.scanReview == null
+        Screen.Duplicates -> vm.duplicates == null
+        else -> false
+    }
+    LaunchedEffect(gone) { if (gone && vm.screen == screen) vm.back() }
 
     when (screen) {
-        Screen.Lists -> ListsScreen(vm, current, status, snackbar)
-        Screen.Meals -> MealsScreen(vm, current, status, snackbar)
-        Screen.Recipes -> RecipesScreen(vm, current, status, snackbar)
-        Screen.Catalog -> CatalogScreen(vm, current, status, snackbar)
-        is Screen.Recipe -> RecipeScreen(vm, current, screen.id, snackbar)
-        is Screen.PlanChoose -> PlanChooseScreen(vm, current, screen.preselected, snackbar)
-        is Screen.Plan -> PlanScreen(vm, current, screen.recipeIds, screen.multipliers, snackbar)
-        is Screen.CatalogEdit -> CatalogEditScreen(vm, current, screen.itemId, screen.name, snackbar)
-        Screen.Stores -> StoresScreen(vm, current, snackbar)
-        Screen.Editor -> vm.editor?.let { EditorScreen(vm, current, it, snackbar) } ?: run { vm.back() }
-        Screen.ScanReview -> vm.scanReview?.let { ScanReviewScreen(vm, current, it, snackbar) } ?: run { vm.back() }
-        Screen.Duplicates -> vm.duplicates?.let { DuplicatesScreen(vm, current, it, snackbar) } ?: run { vm.back() }
+        Screen.Lists -> ListsScreen(vm, view, status, snackbar)
+        Screen.Meals -> MealsScreen(vm, view, status, snackbar)
+        Screen.Recipes -> RecipesScreen(vm, view, status, snackbar)
+        Screen.Catalog -> CatalogScreen(vm, view, status, snackbar)
+        is Screen.Recipe -> RecipeScreen(vm, view, screen.id, snackbar)
+        is Screen.PlanChoose -> PlanChooseScreen(vm, view, screen.preselected, snackbar)
+        is Screen.Plan -> PlanScreen(vm, view, screen.recipeIds, screen.multipliers, snackbar)
+        is Screen.CatalogEdit -> CatalogEditScreen(vm, view, screen.itemId, screen.name, snackbar)
+        Screen.Stores -> StoresScreen(vm, view, snackbar)
+        Screen.Editor -> editor?.let { EditorScreen(vm, view, it, snackbar) }
+        Screen.ScanReview -> scan?.let { ScanReviewScreen(vm, view, it, snackbar) }
+        Screen.Duplicates -> duplicates?.let { DuplicatesScreen(vm, view, it, snackbar) }
         else -> Unit
     }
 }

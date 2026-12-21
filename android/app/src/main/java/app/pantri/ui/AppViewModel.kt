@@ -2,6 +2,7 @@ package app.pantri.ui
 
 import android.app.Application
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -246,6 +247,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (loggedIn) refreshMe()
+    }
+
+    // ---------- where the app opens ----------
+
+    var homeAddress by mutableStateOf(settings.homeAddress)
+        private set
+
+    /** Finding out whether this is home; the first screen waits for it (HomePlace.TIMEOUT_MS at the most). */
+    var starting by mutableStateOf(false)
+        private set
+
+    private var leftAt: Long? = null
+
+    /** Recipes at home, Lists anywhere else. Only with a home address, and never over something that's open. */
+    private fun chooseStart() {
+        if (!loggedIn || householdId < 0 || settings.homePoint == null || starting) return
+        starting = true
+        viewModelScope.launch {
+            try {
+                val at = if (pantri.home.isHere()) Screen.Recipes else Screen.Lists
+                if (stack.size == 1 && reading == null) tab(at)
+            } finally {
+                starting = false
+            }
+        }
+    }
+
+    fun left() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Opened again after a while away: the phone keeps the app loaded, so this is a new visit all the same. */
+    fun returned() {
+        val away = leftAt?.let { SystemClock.elapsedRealtime() - it } ?: return
+        leftAt = null
+        if (away > NEW_VISIT_MS && stack.size == 1) chooseStart()
+    }
+
+    suspend fun saveHomeAddress(text: String): String? {
+        val address = text.trim()
+        val point = if (address.isEmpty()) null else try {
+            pantri.home.find(address) ?: return "Couldn't find that address. Try adding the city and state."
+        } catch (e: IOException) {
+            return "Looking up an address needs a connection."
+        }
+        settings.setHome(address, point)
+        homeAddress = address
+        return null
     }
 
     fun message(text: String) {
@@ -836,6 +885,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        private const val NEW_VISIT_MS = 30 * 60_000L
+
         /** Your server (ANDROID_SERVER_URL in .env), or an example of what an address looks like. */
         val EXAMPLE_SERVER: String = BuildConfig.SERVER_URL.ifEmpty { "https://pantri.example.com" }
 
@@ -846,5 +897,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (!s.startsWith("http://", ignoreCase = true) && !s.startsWith("https://", ignoreCase = true)) s = "https://$s"
             return s
         }
+    }
+
+    // Last, once everything above is set up: it can finish without waiting for anything.
+    init {
+        chooseStart()
     }
 }

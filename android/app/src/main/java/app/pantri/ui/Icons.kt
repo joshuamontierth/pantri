@@ -49,6 +49,14 @@ object AppIcons {
     val Link = icon("M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2", "M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2")
     val Book = icon("M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z", "M5 17a3 3 0 0 1 3-3h11")
 
+    val List = icon("M10 6h10M10 12h10M10 18h10", "M4 6l1.2 1.2L7.4 5", "M4 12l1.2 1.2 2.2-2.2", "M4 18l1.2 1.2 2.2-2.2")
+    val Calendar = icon("M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5z", "M4 10h16M8 3v4M16 3v4")
+    val Jar = icon("M8 3.5h8V7H8z", "M8 7C6.6 7.9 6 9 6 10.5V18a2.5 2.5 0 0 0 2.5 2.5h7A2.5 2.5 0 0 0 18 18v-7.5C18 9 17.4 7.9 16 7", "M6 12.5h12M6 16.5h12")
+    val Basket = icon("M3.5 10h17l-1.7 8.4a2 2 0 0 1-2 1.6H7.2a2 2 0 0 1-2-1.6z", "M8 10l3-6M16 10l-3-6", "M9.5 13.5v3M14.5 13.5v3")
+    val Pencil = icon("M4.5 19.5l1-4.2L16.3 4.5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5z", "M14.5 6.5l3 3")
+    val More = icon(circle(12f, 5.5f, 0.6f), circle(12f, 12f, 0.6f), circle(12f, 18.5f, 0.6f), width = 2.2f)
+    val Merge = icon("M6 4v4a4 4 0 0 0 4 4h8", "M6 20v-4a4 4 0 0 1 4-4", "M15 9l3 3-3 3")
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} $cy a$r $r 0 1 0 ${2 * r} 0 a$r $r 0 1 0 ${-2 * r} 0"
 

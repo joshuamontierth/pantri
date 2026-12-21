@@ -1,53 +1,23 @@
 package app.pantri.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.pantri.data.CatalogDto
+import app.pantri.data.Connection
 import app.pantri.data.LocalView
 import app.pantri.data.SyncStatus
 import kotlinx.coroutines.launch
@@ -62,7 +32,6 @@ private fun matches(c: CatalogDto, filter: String, storeIds: Set<Long>): Boolean
 }
 
 /** The website's catalog page: every item and the stores you buy it at, filterable by store. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CatalogScreen(vm: AppViewModel, view: LocalView, status: SyncStatus, snackbar: SnackbarHostState) {
     val storeIds = view.stores.map { it.id }.toSet()
@@ -72,65 +41,46 @@ fun CatalogScreen(vm: AppViewModel, view: LocalView, status: SyncStatus, snackba
     val inFilter = view.catalog.filter { matches(it, filter, storeIds) }
     val shown = inFilter.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
 
-    Scaffold(
-        containerColor = colors.paper,
-        topBar = { TopNav(Screen.Catalog, status, onTab = vm::tab, onSettings = { vm.go(Screen.Settings) }) },
-        snackbarHost = { SnackbarHost(snackbar) },
+    Page(
+        snackbar,
+        topBar = {
+            MainBar("Catalog", status, onSettings = { vm.go(Screen.Settings) }) {
+                if (view.catalog.size > 1) TextAction("Find duplicates", {
+                    if (status.connection == Connection.Offline) vm.message("That needs a connection.") else vm.findDuplicates()
+                })
+            }
+        },
+        fab = { Fab("New item", AppIcons.Plus) { vm.go(Screen.CatalogEdit(null)) } },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PageTitle("Catalog", Modifier.weight(1f))
-                    PrimaryButton("New item", onClick = { vm.go(Screen.CatalogEdit(null)) })
-                }
-                Text("Every item and the stores you buy it at, in order of preference.", Modifier.padding(top = 10.dp, bottom = 14.dp), color = colors.ink2, fontSize = 16.sp)
-                if (view.catalog.size > 1) {
-                    OutlineButton("Find duplicates", small = true, icon = AppIcons.Search, onClick = {
-                        if (status.connection == app.pantri.data.Connection.Offline) vm.message("That needs a connection.") else vm.findDuplicates()
-                    }, modifier = Modifier.padding(bottom = 14.dp))
-                }
-                if (view.catalog.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((key, label) in filters) {
-                            val on = key == filter
-                            val count = view.catalog.count { matches(it, key, storeIds) }
-                            Row(
-                                Modifier.clip(RadiusShape)
-                                    .background(if (on) colors.primary else colors.paper)
-                                    .border(1.dp, if (on) colors.primary else colors.rule2, RadiusShape)
-                                    .clickable { filter = key; vm.catalogFilter = key }
-                                    .heightIn(min = 40.dp).padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(label, color = if (on) colors.primaryInk else colors.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Spacer(Modifier.width(6.dp))
-                                Text("$count", color = if (on) colors.primaryInk.copy(alpha = 0.7f) else colors.ink3, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = FabSpace)) {
+            if (view.catalog.isNotEmpty()) item(key = "head") {
+                SearchField(query, { query = it }, "Search ${inFilter.size} item${if (inFilter.size != 1) "s" else ""}", Modifier.padding(start = Gutter, end = Gutter, top = UnderAwning))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = Space.m),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    for ((key, label) in filters) {
+                        Chip(label, key == filter, { filter = key; vm.catalogFilter = key }, count = view.catalog.count { matches(it, key, storeIds) },
+                            leading = if (key == "all") null else ({ Box(Modifier.padding(start = Space.s)) { Dot(storeTint(view, key.toLongOrNull()).ink) } }))
                     }
-                    Spacer(Modifier.size(14.dp))
-                }
-                when {
-                    inFilter.isNotEmpty() -> {
-                        Field(query, { query = it }, placeholder = "Search ${inFilter.size} item${if (inFilter.size != 1) "s" else ""}", keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))
-                        Spacer(Modifier.size(12.dp))
-                        HorizontalDivider(color = colors.rule)
-                    }
-                    view.catalog.isNotEmpty() && filter == "none" -> EmptyState("Every item has a store", "Nothing left without a store.")
-                    view.catalog.isNotEmpty() -> Text("No items are ranked at ${filters.first { it.first == filter }.second} yet.", color = colors.ink2)
-                    else -> Text("No items yet. Items land here when you write recipes or save something you typed on a list.", color = colors.ink2)
                 }
             }
+            if (shown.isEmpty()) item(key = "empty") {
+                EmptyState(
+                    when {
+                        view.catalog.isEmpty() -> "No items yet"
+                        inFilter.isNotEmpty() -> "No items match"
+                        filter == "none" -> "Every item has a store"
+                        else -> "Nothing at ${filters.first { it.first == filter }.second}"
+                    },
+                )
+            }
             items(shown, key = { it.id }) { c ->
-                Row(Modifier.fillMaxWidth().clickable { vm.go(Screen.CatalogEdit(c.id)) }.heightIn(min = 62.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
-                        val ranks = c.ranks.filter { it in storeIds }
-                        Text(if (ranks.isEmpty()) "No stores yet" else ranks.joinToString(" › ") { view.storeName(it) }, fontSize = 14.sp, color = colors.ink2)
-                    }
-                    Icon(AppIcons.ChevronRight, null, Modifier.size(18.dp), tint = colors.ink3)
-                }
-                HorizontalDivider(color = colors.rule)
+                val ranks = c.ranks.filter { it in storeIds }
+                ListRow(
+                    c.name, Modifier.animateItem(), under = { StoreNames(view, ranks, "No stores yet") },
+                    onClick = { vm.go(Screen.CatalogEdit(c.id)) }, trailing = { Chevron() },
+                )
             }
         }
     }
@@ -145,33 +95,28 @@ fun CatalogEditScreen(vm: AppViewModel, view: LocalView, itemId: Long?, startNam
     var merging by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val usedBy = if (item == null) emptyList() else view.recipes.filter { r -> r.ingredients.any { it.catalogId == item.id } }
 
-    Scaffold(
-        containerColor = colors.paper,
-        topBar = { BackBar("Back", onBack = { vm.back() }) },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            PageTitle(item?.name ?: "New item", Modifier.padding(top = 4.dp))
-            if (itemId != null && item == null) {
-                Alert("That item is gone. Someone may have deleted it.")
-                return@Column
+    Page(
+        snackbar,
+        topBar = {
+            BackBar(if (itemId == null) "New item" else item?.name.orEmpty(), onBack = { vm.back() }) {
+                if (item != null && (usedBy.isEmpty() || view.catalog.size > 1)) Box {
+                    IconAction(AppIcons.More, "More", { menu = true })
+                    AppMenu(menu, { menu = false }) {
+                        if (view.catalog.size > 1) MenuItem("Merge with another item", { menu = false; merging = true }, icon = AppIcons.Merge)
+                        // An item a recipe uses can't be deleted.
+                        if (usedBy.isEmpty()) MenuItem("Delete item", { menu = false; confirmDelete = true }, icon = AppIcons.Trash, danger = true)
+                    }
+                }
             }
-            error?.let { Alert(it) }
-            Column {
-                SectionLabel("Stores", Modifier.padding(bottom = 4.dp))
-                Text("Tap in order of preference. Tap again to remove.", color = colors.ink2, fontSize = 14.sp, modifier = Modifier.padding(bottom = 10.dp))
-                RankPicker(view.stores, ranks) { ranks = it }
-            }
-            Field(name, { name = it }, label = "Name", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("Save", busy = busy, enabled = name.isNotBlank(), onClick = {
+        },
+        bottomBar = {
+            if (itemId == null || item != null) ActionBar {
+                PrimaryButton("Save", busy = busy, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
                     busy = true
                     scope.launch {
                         error = vm.saveCatalogItem(itemId, name, ranks)
@@ -179,25 +124,25 @@ fun CatalogEditScreen(vm: AppViewModel, view: LocalView, itemId: Long?, startNam
                         if (error == null) vm.back()
                     }
                 })
-                OutlineButton("Cancel", onClick = { vm.back() })
             }
-            if (item != null) {
-                if (usedBy.isNotEmpty()) {
-                    Column(Modifier.padding(top = 12.dp)) {
-                        Text("Used in", color = colors.ink2, fontSize = 14.sp)
-                        for (r in usedBy) {
-                            Text(
-                                r.name, Modifier.clickable { vm.go(Screen.Recipe(r.id)) }.padding(vertical = 6.dp),
-                                color = colors.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                } else {
-                    OutlineButton("Delete item", danger = true, small = true, onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 12.dp))
+        },
+    ) { padding ->
+        if (itemId != null && item == null) {
+            Box(Modifier.padding(padding)) { EmptyState("This item was deleted") }
+            return@Page
+        }
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.xl)) {
+            Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
+                error?.let { Alert(it) }
+                Field(name, { name = it }, label = "Name", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    FieldLabel("Stores, first choice first")
+                    RankPicker(view, ranks) { ranks = it }
                 }
-                if (view.catalog.size > 1) {
-                    OutlineButton("Merge with another item…", small = true, onClick = { merging = true })
-                }
+            }
+            if (usedBy.isNotEmpty()) {
+                SectionHeader("Used in", Modifier.padding(start = Gutter, end = Gutter, top = Space.s))
+                for (r in usedBy) ListRow(r.name, onClick = { vm.go(Screen.Recipe(r.id)) }, trailing = { Chevron() })
             }
         }
     }
@@ -218,12 +163,9 @@ fun CatalogEditScreen(vm: AppViewModel, view: LocalView, itemId: Long?, startNam
     }
 }
 
-
 /** Merge this item with another (the website's "Merge with another item"): pick it, and whose name stays. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MergeSheet(vm: AppViewModel, view: LocalView, item: CatalogDto, onDismiss: () -> Unit, onMerged: (Long) -> Unit) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var other by remember { mutableStateOf<CatalogDto?>(null) }
@@ -233,41 +175,24 @@ private fun MergeSheet(vm: AppViewModel, view: LocalView, item: CatalogDto, onDi
     var error by remember { mutableStateOf<String?>(null) }
     val others = view.catalog.filter { it.id != item.id && (query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Merge ${item.name}", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = colors.ink)
-            Text(
-                "For the same thing saved twice, like Avocado and Avocados. Recipes and lists that use either one will use the one you keep, with its stores first.",
-                color = colors.ink2, fontSize = 14.sp,
-            )
-            error?.let { Alert(it) }
-            Field(query, { query = it }, placeholder = "Search ${view.catalog.size - 1} items", keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))
-            Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
-                HorizontalDivider(color = colors.rule)
-                for (c in others) {
-                    Row(Modifier.fillMaxWidth().clickable { other = c }.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioDot(other?.id == c.id, { other = c })
-                        Text(c.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
-                    }
-                    HorizontalDivider(color = colors.rule)
-                }
-            }
-            other?.let { o ->
-                SectionLabel("Keep the name")
-                for ((label, value) in listOf(item.name to true, o.name to false)) {
-                    Row(Modifier.fillMaxWidth().clickable { keepThis = value }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioDot(keepThis == value, { keepThis = value })
-                        Text(label, fontSize = 16.sp, color = colors.ink)
-                    }
-                }
-            }
-            PrimaryButton(
-                other?.let { "Merge into “${if (keepThis) item.name else it.name}”" } ?: "Pick an item to merge with",
-                enabled = other != null && !busy, busy = busy, modifier = Modifier.fillMaxWidth(),
-                onClick = { confirm = true },
-            )
-            OutlineButton("Cancel", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+    AppSheet("Merge ${item.name}", onDismiss) {
+        error?.let { Alert(it) }
+        SearchField(query, { query = it }, "Search ${view.catalog.size - 1} items")
+        Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+            for (c in others) Choice(c.name, other?.id == c.id) { other = c }
         }
+        other?.let { o ->
+            Column {
+                FieldLabel("Keep the name", Modifier.padding(bottom = Space.xs))
+                Choice(item.name, keepThis) { keepThis = true }
+                Choice(o.name, !keepThis) { keepThis = false }
+            }
+        }
+        PrimaryButton(
+            other?.let { "Merge into ${if (keepThis) item.name else it.name}" } ?: "Merge",
+            enabled = other != null && !busy, busy = busy, modifier = Modifier.fillMaxWidth(),
+            onClick = { confirm = true },
+        )
     }
     val o = other
     if (confirm && o != null) {
@@ -282,5 +207,13 @@ private fun MergeSheet(vm: AppViewModel, view: LocalView, item: CatalogDto, onDi
                     if (error == null) onMerged(keep.id)
                 }
             })
+    }
+}
+
+@Composable
+private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(ControlShape).clickable(onClick = onClick).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioDot(selected, onClick)
+        Text(text, style = type.titleSmall, color = colors.onSurface)
     }
 }

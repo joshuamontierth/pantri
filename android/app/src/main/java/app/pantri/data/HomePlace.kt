@@ -8,6 +8,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.Dispatchers
@@ -40,20 +41,32 @@ class HomePlace(private val context: Context, private val settings: Settings) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val on = manager.getProviders(true)
-        // "fused" (Android 12 and up) answers quickest indoors.
-        val provider = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in on } ?: return null
+        on.mapNotNull { manager.getLastKnownLocation(it) }.filter { ageMs(it) < RECENT_MS && it.hasAccuracy() && it.accuracy <= RADIUS_M }
+            .minByOrNull { ageMs(it) }?.let { return it }
+        // Whichever knows first: "fused" (Android 12 and up) or Wi-Fi, and GPS only when there's neither.
+        val ask = listOf("fused", LocationManager.NETWORK_PROVIDER).filter { it in on }.ifEmpty { on.filter { it == LocationManager.GPS_PROVIDER } }
+        if (ask.isEmpty()) return null
         return suspendCancellableCoroutine { waiting ->
             val cancel = CancellationSignal()
             waiting.invokeOnCancellation { cancel.cancel() }
-            LocationManagerCompat.getCurrentLocation(manager, provider, cancel, ContextCompat.getMainExecutor(context)) {
-                if (waiting.isActive) waiting.resume(it)
+            var left = ask.size
+            for (provider in ask) {
+                LocationManagerCompat.getCurrentLocation(manager, provider, cancel, ContextCompat.getMainExecutor(context)) { fix ->
+                    left--
+                    if (waiting.isActive && (fix != null || left == 0)) waiting.resume(fix)
+                }
             }
         }
     }
 
+    private fun ageMs(at: Location) = (SystemClock.elapsedRealtimeNanos() - at.elapsedRealtimeNanos) / 1_000_000
+
     companion object {
         const val RADIUS_M = 150f
-        const val TIMEOUT_MS = 2_000L
+        const val TIMEOUT_MS = 3_000L
+
+        /** A position from the last few minutes is as good as asking again. */
+        const val RECENT_MS = 5 * 60_000L
 
         /** A fix vaguer than the radius can't tell home from down the street. */
         fun isHome(metersAway: Float, accuracy: Float) = metersAway <= RADIUS_M && accuracy <= RADIUS_M

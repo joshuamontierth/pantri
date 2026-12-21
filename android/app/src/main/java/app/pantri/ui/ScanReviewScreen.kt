@@ -1,37 +1,14 @@
 package app.pantri.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.pantri.data.LocalView
 
 /**
@@ -46,16 +23,15 @@ fun ScanReviewScreen(vm: AppViewModel, view: LocalView, review: ScanReview, snac
     val fresh = picked.count { it.isNew(view) }
     val keyboardCrowds = keyboardCrowdsForm()
 
-    Scaffold(
-        containerColor = colors.paper,
-        topBar = { BackBar("Lists", onBack = { vm.closeScanReview() }) },
-        snackbarHost = { SnackbarHost(snackbar) },
+    Page(
+        snackbar,
+        topBar = { BackBar("Add from your list", onBack = { vm.closeScanReview() }) },
         bottomBar = {
-            if (!keyboardCrowds) Box(Modifier.background(colors.paper).navigationBarsPadding().imePadding().padding(16.dp)) {
+            if (!keyboardCrowds) ActionBar {
                 val perStore = picked.groupingBy { view.storeName(it.store(view)) }.eachCount()
                 PrimaryButton(
-                    if (picked.isEmpty()) "Check the items you need" else "Add ${picked.size} item${if (picked.size == 1) "" else "s"} to lists",
-                    sub = perStore.entries.joinToString(" · ") { "${it.key} ${it.value}" }.ifEmpty { null },
+                    if (picked.isEmpty()) "Add to lists" else "Add ${picked.size} item${if (picked.size == 1) "" else "s"} to lists",
+                    sub = perStore.entries.joinToString(", ") { "${it.key} ${it.value}" }.ifEmpty { null },
                     enabled = picked.isNotEmpty() && !review.adding,
                     busy = review.adding,
                     modifier = Modifier.fillMaxWidth(),
@@ -67,41 +43,23 @@ fun ScanReviewScreen(vm: AppViewModel, view: LocalView, review: ScanReview, snac
             }
         },
     ) { padding ->
-        LazyColumn(Modifier.scaffoldContent(padding, keyboardCrowds).fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.scaffoldContent(padding, keyboardCrowds).fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl)) {
             item {
-                PageTitle("Add from your list", Modifier.padding(top = 4.dp, bottom = 12.dp))
-                review.error?.let { Alert(it, modifier = Modifier.padding(bottom = 10.dp)) }
-                if (review.notice.isNotEmpty()) Alert(review.notice, kind = "info", modifier = Modifier.padding(bottom = 6.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("Check what you need", Modifier.weight(1f))
-                    val all = review.rows.all { it.include }
-                    Text(
-                        if (all) "Select none" else "Select all",
-                        Modifier.clip(RoundedCornerShape(8.dp)).clickable { review.rows.forEach { it.include = !all } }.padding(8.dp),
-                        color = colors.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    )
+                Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    review.error?.let { Alert(it) }
+                    if (review.notice.isNotEmpty()) Alert(review.notice, kind = "info")
                 }
-                HorizontalDivider(color = colors.rule)
+                val all = review.rows.all { it.include }
+                SelectAllHeader("Items you need", all) { review.rows.forEach { it.include = !all } }
             }
-            items(review.rows, key = { it.key }) { row ->
-                ScanRowItem(view, row)
-                HorizontalDivider(color = colors.rule)
-            }
+            items(review.rows, key = { it.key }) { row -> ScanRowItem(view, row) }
             if (fresh > 0) {
                 item {
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 10.dp).clickable { review.saveNew = !review.saveNew },
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        CheckBox(review.saveNew, { review.saveNew = !review.saveNew })
-                        Column(Modifier.padding(top = 12.dp)) {
-                            Text(
-                                "Save ${if (fresh == 1) "the new item" else "$fresh new items"} to the catalog",
-                                fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.ink,
-                            )
-                            Text("At the store you picked, so they go there next time", fontSize = 14.sp, color = colors.ink2)
-                        }
-                    }
+                    val toggle = { review.saveNew = !review.saveNew }
+                    ListRow(
+                        "Save ${if (fresh == 1) "the new item" else "$fresh new items"} to the catalog", Modifier.padding(top = Space.m),
+                        onClick = toggle, leading = { CheckBox(review.saveNew, toggle) },
+                    )
                 }
             }
         }
@@ -111,31 +69,23 @@ fun ScanReviewScreen(vm: AppViewModel, view: LocalView, review: ScanReview, snac
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScanRowItem(view: LocalView, row: ScanRow) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            CheckBox(row.include, { row.include = !row.include }, Modifier.padding(top = 4.dp)) // level with the name box
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SmallField(row.name, { row.name = it }, "Item", Modifier.weight(1f), bold = true, capitalize = true)
-                    Spacer(Modifier.width(8.dp))
-                    SmallField(row.qty, { row.qty = it }, "Qty", Modifier.width(96.dp))
-                }
-                val isNew = row.isNew(view)
-                if (isNew || row.readAs.isNotEmpty() || row.showOnList()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (isNew) Badge("New")
-                        if (row.readAs.isNotEmpty()) Text("Written “${row.readAs}”", fontSize = 14.sp, color = colors.ink2)
-                        if (row.showOnList()) {
-                            Text("Already on " + row.onList.joinToString(", "), fontSize = 14.sp, color = colors.warn, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
+    Row(Modifier.fillMaxWidth().padding(start = Space.s, end = Gutter, top = Space.s, bottom = Space.m), verticalAlignment = Alignment.Top) {
+        CheckBox(row.include, { row.include = !row.include }, Modifier.padding(top = Space.xs), label = row.name) // level with the name box
+        Column(Modifier.weight(1f).padding(start = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                SmallField(row.name, { row.name = it }, "Item", Modifier.weight(1f), bold = true, capitalize = true)
+                SmallField(row.qty, { row.qty = it }, "Qty", Modifier.width(96.dp))
             }
-        }
-        StorePicker(view, row.ranks(view), row.store(view), enabled = row.include) {
-            row.pickedByHand = true
-            row.pickedStore = it
-            row.include = true // picking a store means you want it, as on the website
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                StorePicker(view, row.ranks(view), row.store(view), enabled = row.include) {
+                    row.pickedByHand = true
+                    row.pickedStore = it
+                    row.include = true // picking a store means you want it, as on the website
+                }
+                if (row.isNew(view)) Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) { Badge("New") }
+                if (row.readAs.isNotEmpty()) Text("Written “${row.readAs}”", Modifier.padding(top = 11.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
+                if (row.showOnList()) Text("Already on " + row.onList.joinToString(", "), Modifier.padding(top = 11.dp), style = type.bodyMedium, color = more.warn)
+            }
         }
     }
 }
