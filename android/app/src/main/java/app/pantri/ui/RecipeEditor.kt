@@ -107,8 +107,8 @@ private fun IngredientRow(view: LocalView, ed: EditorState, row: EditorRow, know
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SmallField(row.name, ::setName, "Ingredient", Modifier.weight(1f), bold = true, capitalize = true)
-            SmallField(row.amount, { row.amount = it }, "Amount", Modifier.width(92.dp))
-            SmallField(row.unit, { row.unit = it }, "Unit", Modifier.width(80.dp))
+            SmallField(row.amount, { row.amount = it }, "Qty", Modifier.width(68.dp))
+            SmallField(row.unit, { row.unit = it }, "Unit", Modifier.width(76.dp))
             IconAction(AppIcons.Close, "Remove ingredient", {
                 if (ed.rows.size > 1) ed.rows.remove(row) else { row.name = ""; row.amount = ""; row.unit = "" }
             }, Modifier.offset(x = Space.m), size = 18.dp)

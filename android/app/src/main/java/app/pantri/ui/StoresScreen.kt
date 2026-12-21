@@ -59,7 +59,7 @@ fun StoresScreen(vm: AppViewModel, view: LocalView, snackbar: SnackbarHostState)
                 ReorderableItem(reorder, key = store.id) { lifted ->
                     ListRow(
                         store.name, Modifier.background(if (lifted) colors.surfaceContainerHigh else colors.surface), onClick = { renaming = store },
-                        leading = { Dot(storeTint(view, store.id).ink, 14.dp) },
+                        leading = { Box(Modifier.padding(start = Space.m, end = Space.l)) { Dot(storeTint(view, store.id).ink, 14.dp) } },
                         trailing = {
                             IconAction(AppIcons.Trash, "Delete ${store.name}", { deleting = store }, size = 20.dp)
                             Icon(
